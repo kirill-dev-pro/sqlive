@@ -4,7 +4,7 @@
   "description": "The sqlive shared canvas as a Bunderhost project: this directory is its rootDirectory, the image is ../Dockerfile.bunderhost",
   "scripts": {
     "build": "echo 'nothing to build: Bun runs the TypeScript as it is'",
-    "start": "bun ../examples/draw/server.ts"
+    "start": "bun server.ts"
   },
   "dependencies": {
     "bunderstack": "^0.28.1"

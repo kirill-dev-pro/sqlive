@@ -1,4 +1,4 @@
-# For Bunderhost: a plain Bun server (examples/draw/server.ts), built from ../Dockerfile.bunderhost. It keeps
+# For Bunderhost: a plain Bun server (examples/draw/server.ts, entered through server.ts), built from ../Dockerfile.bunderhost. It keeps
 # its own SQLite file; the database and the one bucket are here because a blueprint needs them, and stay empty.
 version: 1
 generator:
@@ -10,7 +10,7 @@ application:
     build: build
     start: start
 bunderstack:
-  entry: ../examples/draw/server.ts
+  entry: server.ts
   manifestVersion: 4
 resources:
   database:

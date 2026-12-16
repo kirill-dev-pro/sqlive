@@ -215,7 +215,7 @@ h3 {
   max-width: 100%;
   margin-bottom: 32px;
   padding: 5px 16px 5px 5px;
-  border-radius: 999px;
+  border-radius: 20px; /* a pill on one line, a card when the words take two */
   background: rgba(255, 255, 255, 0.06);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   color: var(--ink-soft);
@@ -256,6 +256,11 @@ h3 {
 .featured b {
   color: var(--ink);
   font-weight: 600;
+}
+
+.featured > span:not(.tag, .arrow) {
+  line-height: 1.4;
+  text-wrap: balance;
 }
 
 .hero h1 {
@@ -849,6 +854,10 @@ section h2 em,
   .featured .more {
     display: none;
   }
+}
+
+/* Under a narrow board the visitor's name takes its own line, under the count. */
+@container (max-width: 560px) {
   .me {
     flex-basis: 100%;
     padding-left: 18px;

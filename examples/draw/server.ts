@@ -385,6 +385,7 @@ const TYPES: Record<string, string> = {
   ".js": "text/javascript; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".ico": "image/x-icon",
 };
 const stripped = new Map<string, { mtime: number; code: string }>();
 
@@ -393,6 +394,8 @@ function locate(pathname: string): [string, string] {
   if (SITE) {
     if (pathname === "/" || pathname === "/index.html") return [SITE, "/index.html"];
     if (pathname === "/docs" || pathname === "/docs/") return [SITE, "/docs.html"];
+    // What browsers and link previews ask for at the root.
+    if (pathname === "/favicon.ico" || pathname === "/apple-touch-icon.png") return [SITE, pathname];
     if (pathname.startsWith("/site/")) return [SITE, pathname.slice("/site".length)];
     if (pathname === "/board") return [PUBLIC, "/index.html"];
   }

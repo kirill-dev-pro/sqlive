@@ -388,6 +388,26 @@ h3 {
   animation: pulse 2.4s var(--ease) infinite;
 }
 
+.live {
+  flex-wrap: wrap;
+}
+
+.me {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.me::before {
+  content: "·";
+  margin-right: 10px;
+  color: var(--mute);
+  font-weight: 400;
+}
+
+.me[hidden] {
+  display: none;
+}
+
 .done {
   margin-left: auto;
   height: 30px;
@@ -773,6 +793,13 @@ section h2 em,
   }
   .address {
     display: none;
+  }
+  .me {
+    flex-basis: 100%;
+    padding-left: 18px;
+  }
+  .me::before {
+    content: none;
   }
 }
 

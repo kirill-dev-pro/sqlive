@@ -41,7 +41,10 @@ const stripTypes = nodeModule.stripTypeScriptTypes
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(here, "public");
-/** sqlive's own site (SITE=its directory), as sqlive.kcrz.dev runs it: its page at /, its files under /site/, the board at /demo. */
+/**
+ * sqlive's own site (SITE=its directory), as sqlive.kcrz.dev runs it: its page at /, its files under /site/, and the
+ * board alone at /board?app, for the site to embed. The board's own page (terminal and all) is not served then.
+ */
 const SITE = process.env.SITE ? path.resolve(process.env.SITE) : undefined;
 const PORT = Number(process.env.PORT ?? 5180);
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -388,9 +391,9 @@ const stripped = new Map<string, { mtime: number; code: string }>();
 /** The directory a path is served from, and the path within it. */
 function locate(pathname: string): [string, string] {
   if (SITE) {
-    if (pathname === "/") return [SITE, "/index.html"];
+    if (pathname === "/" || pathname === "/index.html") return [SITE, "/index.html"];
     if (pathname.startsWith("/site/")) return [SITE, pathname.slice("/site".length)];
-    if (pathname === "/demo" || pathname === "/demo/") return [PUBLIC, "/index.html"];
+    if (pathname === "/board") return [PUBLIC, "/index.html"];
   }
   return [PUBLIC, pathname === "/" ? "/index.html" : pathname];
 }
@@ -488,6 +491,11 @@ const server = http.createServer((req, res) => {
     return void res.end(JSON.stringify({ ok: true, strokes: strokes.data.length, viewers: streams.size }));
   }
   if (req.method === "POST" && url.pathname === "/api/events") return void takeEvents(req, res);
+  if (SITE && req.method === "GET") {
+    // The site shows the board alone; the page it once linked to as /demo is the site itself now.
+    const to = url.pathname === "/board" && !url.searchParams.has("app") ? "/board?app" : url.pathname.replace(/\/$/, "") === "/demo" ? "/" : null;
+    if (to) return void res.writeHead(302, { location: to }).end();
+  }
   if (req.method === "GET") return void serveFile(url.pathname, res);
   res.writeHead(405).end();
 });

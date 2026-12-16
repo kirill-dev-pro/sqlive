@@ -1,32 +1,33 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Общий холст на SQLite</title>
+    <title>A shared board on SQLite</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 24c5-1 7-9 12-11s9 3 10-2' fill='none' stroke='%235aa9ff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
     <main class="page">
       <header class="head">
-        <h1>Общий холст на&nbsp;SQLite</h1>
+        <h1>A shared board on&nbsp;SQLite</h1>
         <p>
-          Рисуйте слева: каждый штрих пишется строками в&nbsp;SQLite и&nbsp;возвращается на&nbsp;все открытые страницы живыми запросами
-          <a href="https://github.com/reylosql/kyber" target="_blank" rel="noopener noreferrer">как в&nbsp;Kyber</a>, только на&nbsp;sqlive.
-          Доска у&nbsp;всех одна и&nbsp;та&nbsp;же: это строки таблицы <code>strokes</code>. Раз в&nbsp;5&nbsp;минут её&nbsp;стирают, и&nbsp;боты рисуют на&nbsp;ней
-          новую картинку; начнёте рисовать в&nbsp;тишине&nbsp;— бот присоединится. Справа&nbsp;— живой запрос к&nbsp;таблице <code>events</code>: то&nbsp;же, что печатает <code>node tail.ts</code> в&nbsp;соседнем терминале.
+          Draw on the left: every stroke is written as rows to&nbsp;SQLite and comes back to every open page through live queries,
+          <a href="https://github.com/reylosql/kyber" target="_blank" rel="noopener noreferrer">as in&nbsp;Kyber</a>, only on&nbsp;sqlive.
+          Everyone has the same board: it is the rows of the <code>strokes</code> table. It is cleared every 5&nbsp;minutes and bots draw a new
+          picture on it; start drawing when nobody else is and a bot joins you. On the right, a live query on the <code>events</code> table: what
+          <code>node tail.ts</code> prints in another terminal.
         </p>
       </header>
 
       <div class="band">
-        <section class="pane draw" aria-label="Холст">
+        <section class="pane draw" aria-label="Board">
           <div class="bar">
-            <div class="group" id="colors" role="group" aria-label="Цвет"></div>
+            <div class="group" id="colors" role="group" aria-label="Color"></div>
             <span class="sep" aria-hidden="true"></span>
-            <div class="group" id="widths" role="group" aria-label="Толщина"></div>
+            <div class="group" id="widths" role="group" aria-label="Width"></div>
             <span class="spacer"></span>
-            <span class="viewers" id="viewers" title="Сейчас смотрят">
+            <span class="viewers" id="viewers" title="Watching now">
               <svg viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M8 3.5C4.6 3.5 2.1 6 1.2 8c.9 2 3.4 4.5 6.8 4.5s5.9-2.5 6.8-4.5c-.9-2-3.4-4.5-6.8-4.5Z" />
                 <circle cx="8" cy="8" r="2.2" />
@@ -36,13 +37,13 @@
           </div>
           <div class="canvas-wrap" id="canvas-wrap">
             <canvas id="canvas"></canvas>
-            <div class="hint" id="hint" hidden>Рисуйте мышью, пальцем или&nbsp;зажмите&nbsp;<kbd>D</kbd></div>
-            <div class="offline" id="offline" hidden>Нет связи с&nbsp;сервером, переподключаюсь…</div>
+            <div class="hint" id="hint" hidden>Draw with a mouse, a finger, or hold&nbsp;<kbd>D</kbd></div>
+            <div class="offline" id="offline" hidden>No connection to the server, reconnecting…</div>
           </div>
         </section>
 
-        <section class="pane term" aria-label="Живой запрос">
-          <div class="tabs" role="tablist" aria-label="Вид">
+        <section class="pane term" aria-label="Live query">
+          <div class="tabs" role="tablist" aria-label="View">
             <button type="button" role="tab" data-tab="out" aria-selected="true">node tail.ts</button>
             <button type="button" role="tab" data-tab="code" aria-selected="false">tail.ts</button>
             <button type="button" role="tab" data-tab="sql" aria-selected="false">schema.sql</button>
@@ -93,23 +94,23 @@ console.<span class="fn">log</span>(<span class="str">"Streaming events from dra
         </section>
       </div>
 
-      <p class="meta" id="meta">Подключение к серверу…</p>
+      <p class="meta" id="meta">Connecting to the server…</p>
 
       <section class="try">
-        <h2>Из другого терминала</h2>
-        <p>Любой писатель доходит до страниц: триггеры захвата лежат в самом файле базы, а сервер слышит каждый коммит через WAL-файл.</p>
-        <pre><span class="cm"># тот же живой запрос, но в другом процессе</span>
+        <h2>From another terminal</h2>
+        <p>Any writer reaches the pages: the capture triggers live in the database file itself, and the server hears every commit through the WAL file.</p>
+        <pre><span class="cm"># the same live query, in another process</span>
 node examples/draw/tail.ts
 
-<span class="cm"># стереть доску у всех (обычный node:sqlite, без sqlive)</span>
+<span class="cm"># clear the board for everyone (plain node:sqlite, no sqlive)</span>
 node examples/draw/clear.ts
 
-<span class="cm"># нарисовать штрих прямо из sqlite3</span>
+<span class="cm"># draw a stroke straight from sqlite3</span>
 sqlite3 examples/draw/draw.db "insert into strokes (client, no, color, width, points, at)
   values ('sqlite3', cast(unixepoch('subsec') * 1000 as int), 'red', 10,
           '[[-180,40,0],[-60,-90,120],[60,40,240],[180,-90,360]]', unixepoch('subsec') * 1000)"
 
-<span class="cm"># или написать в терминал справа</span>
+<span class="cm"># or write to the terminal on the right</span>
 sqlite3 examples/draw/draw.db "insert into events (type, data, at) values ('hello', '{&quot;from&quot;:&quot;sqlite3&quot;}', 0)"</pre>
       </section>
 

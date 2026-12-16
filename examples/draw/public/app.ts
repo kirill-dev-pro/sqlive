@@ -36,12 +36,26 @@ const offline = $<HTMLElement>("#offline");
 
 const clientId = (crypto.randomUUID?.() ?? Math.random().toString(36).slice(2)).replace(/[^\w-]/g, "").slice(0, 24);
 
-// ?app shows the toolbar and the board alone; ?names puts a name beside each pointer that has one
-// (an id like "Ada": the bots of a recording; a visitor's id is a long random string, and stays bare).
+// ?app shows the toolbar and the board alone (the site embeds it so).
 const params = new URLSearchParams(location.search);
 if (params.has("app")) document.documentElement.classList.add("app");
-const NAMES = params.has("names");
-const nameOf = (client: string) => (NAMES && /^[A-Za-z][\w-]{0,11}$/.test(client) ? client : null);
+
+// Every pointer has a name beside it. A visitor's (and a bot's: it has an id like a visitor's) comes from
+// its id, so each page gives the same id the same name without anyone storing it; an id that is a name
+// already ("Ada": the bots of a recording) is its own.
+const ADJECTIVES = ["Brave", "Bold", "Bouncy", "Breezy", "Calm", "Chill", "Clever", "Cosmic", "Cozy", "Curious", "Daring", "Dizzy", "Eager", "Fancy", "Frosty", "Fuzzy", "Gentle", "Groovy", "Happy", "Humble", "Jolly", "Lucky", "Mellow", "Merry", "Nimble", "Peppy", "Plucky", "Proud", "Quick", "Quiet", "Rapid", "Sleepy", "Snappy", "Sneaky", "Spry", "Sunny", "Swift", "Witty", "Zesty", "Zippy"];
+const ANIMALS = ["Alpaca", "Axolotl", "Badger", "Beaver", "Bison", "Crane", "Dingo", "Falcon", "Fox", "Gecko", "Gibbon", "Hedgehog", "Heron", "Ibis", "Jaguar", "Kiwi", "Koala", "Lemur", "Llama", "Lynx", "Marmot", "Mole", "Moose", "Narwhal", "Newt", "Ocelot", "Otter", "Owl", "Panda", "Puffin", "Quokka", "Raccoon", "Seal", "Sloth", "Tapir", "Toucan", "Walrus", "Wombat", "Yak", "Zebra"];
+function nameOf(client: string): string {
+  if (/^[A-Z][a-z]{1,11}$/.test(client)) return client;
+  let h = 0x811c9dc5; // FNV-1a
+  for (let i = 0; i < client.length; i++) h = Math.imul(h ^ client.charCodeAt(i), 0x01000193) >>> 0;
+  return `${ADJECTIVES[h % ADJECTIVES.length]} ${ANIMALS[(h >>> 16) % ANIMALS.length]}`;
+}
+const myName = nameOf(clientId);
+// The page this board is embedded in shows who the visitor is: told when the board loads, and when it asks.
+const tellParent = () => parent !== window && parent.postMessage({ type: "sqlive:me", name: myName }, location.origin);
+tellParent();
+addEventListener("message", (e) => e.origin === location.origin && e.data?.type === "sqlive:who" && tellParent());
 
 // ---- The pen -------------------------------------------------------------------------------------
 
@@ -432,12 +446,7 @@ function render() {
     if (stepPeer(p, now)) again = true;
     paintPeer(p);
   }
-  if (NAMES) {
-    for (const [client, p] of peers) {
-      const name = nameOf(client);
-      if (name) paintName(name, p);
-    }
-  }
+  for (const [client, p] of peers) paintName(nameOf(client), p);
   hint.hidden = board.size > 0 || drawing.size > 0 || !!mine || !connected;
   if (again) requestRender();
 }
@@ -620,10 +629,10 @@ for (const tab of document.querySelectorAll<HTMLButtonElement>(".tabs button")) 
 let connected = false;
 
 function status(f: Extract<Frame, { kind: "status" }>) {
-  $("#viewer-count").textContent = f.viewers.toLocaleString("ru-RU");
+  $("#viewer-count").textContent = f.viewers.toLocaleString("en-US");
   $("#meta").textContent =
-    `SQLite ${f.sqlite} · sqlive ${f.sqlive} · ${f.runtime} · ` +
-    `${f.commits.toLocaleString("ru-RU")} коммитов, ${f.runs.toLocaleString("ru-RU")} перезапусков живых запросов`;
+    `You are ${myName} · SQLite ${f.sqlite} · sqlive ${f.sqlive} · ${f.runtime} · ` +
+    `${f.commits.toLocaleString("en-US")} commits, ${f.runs.toLocaleString("en-US")} live query runs`;
 }
 
 function handle(f: Frame) {

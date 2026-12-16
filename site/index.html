@@ -39,7 +39,7 @@
           </p>
           <div class="actions">
             <a class="pill primary" href="#how">See how it works <span class="arrow" aria-hidden="true">→</span></a>
-            <a class="pill ghost" href="/demo">Open the full demo</a>
+            <a class="pill ghost" href="#speed">How fast</a>
           </div>
         </div>
 
@@ -50,15 +50,16 @@
           <figure class="window">
             <div class="chrome">
               <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span class="address">sqlive.kcrz.dev/demo</span>
+              <span class="address">sqlive.kcrz.dev</span>
             </div>
             <div class="screen">
-              <iframe src="/demo?app" title="The shared board: draw on it, everyone sees it" loading="eager"></iframe>
+              <iframe src="/board?app" title="The shared board: draw on it, everyone sees it" loading="eager"></iframe>
               <button class="touch" type="button" hidden><span>Tap to draw</span></button>
             </div>
             <figcaption class="live">
               <span class="dot" aria-hidden="true"></span>
               <span id="viewers">One board for everyone</span>
+              <span class="me" id="me" hidden></span>
               <button class="done" type="button" hidden>Done drawing</button>
             </figcaption>
           </figure>
@@ -66,8 +67,9 @@
       </section>
 
       <p class="under">
-        Every stroke on this board is a row in one SQLite file on our server. Each page that has it open watches
-        <code>select … from strokes</code>, and bots draw on it with everyone. It is cleared every five minutes.
+        Every stroke on this board is a row in one SQLite file on our server, and so is every pointer, which carries a random name.
+        Each page that has the board open watches <code>select … from strokes</code>, and bots draw on it with everyone. It is cleared every
+        five minutes.
       </p>
 
       <section class="how reveal" id="how">
@@ -178,7 +180,6 @@ changed Ada 95</span></pre>
         <h2>Draw something. <em>Everyone</em> sees it.</h2>
         <div class="actions">
           <a class="pill primary" href="#board">Back to the board <span class="arrow" data-up aria-hidden="true">↑</span></a>
-          <a class="pill ghost" href="/demo">Open the full demo</a>
         </div>
         <p class="facts">A prototype: TypeScript with no dependencies on the built-in SQLite of Node 26+ or Bun 1.4+. One file, no database server.</p>
       </div>

@@ -127,8 +127,97 @@ h3 {
   color: var(--ink);
 }
 
-.top .pill {
+.top .right {
+  position: relative;
   justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gh .octo {
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+}
+
+.gh {
+  gap: 8px;
+}
+
+.gh .stars {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink-soft);
+  font: 500 12.5px var(--mono);
+}
+
+.gh .stars[hidden] {
+  display: none;
+}
+
+/* A note in the margin: a hand-drawn arrow from "Star on GitHub" up to the button. It belongs to the top of
+   the page, so it goes once the page scrolls. */
+.nudge {
+  position: absolute;
+  top: calc(var(--top) - 8px);
+  right: calc(var(--gutter) + 168px);
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  margin: 0;
+  color: var(--ink-soft);
+  pointer-events: none;
+  transition: opacity 0.4s var(--ease), transform 0.4s var(--ease);
+}
+
+.top[data-scrolled] .nudge {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.scribble {
+  margin-bottom: -6px;
+  font: 600 25px/1 "Caveat", "Bradley Hand", cursive;
+  transform: rotate(-5deg);
+  white-space: nowrap;
+}
+
+.nudge svg {
+  width: 72px;
+  height: 56px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Drawn in on load; with motion reduced (no animation) they are simply there. */
+.nudge .stroke {
+  --len: 120;
+  stroke-dasharray: 120;
+  animation: draw 0.9s var(--ease) 0.9s both;
+}
+
+.nudge .head {
+  --len: 30;
+  stroke-dasharray: 30;
+  animation: draw 0.3s var(--ease) 1.7s both;
+}
+
+.nudge .scribble {
+  animation: rise 0.8s var(--ease) 0.6s both;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: var(--len);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 /* ---------- buttons ---------- */
@@ -850,6 +939,15 @@ section h2 em,
   }
   .address {
     display: none;
+  }
+  .nudge {
+    display: none;
+  }
+  .gh .label {
+    display: none;
+  }
+  .gh {
+    padding: 0 12px;
   }
   .featured .more {
     display: none;

@@ -57,3 +57,14 @@ for (const button of document.querySelectorAll("button.copy")) {
     setTimeout(() => (button.textContent = "Copy"), 1600);
   });
 }
+
+// The repository's stars beside the GitHub button, when GitHub answers.
+fetch("https://api.github.com/repos/kirill-dev-pro/sqlive")
+  .then((res) => (res.ok ? res.json() : null))
+  .then((repo) => {
+    if (typeof repo?.stargazers_count !== "number" || repo.stargazers_count < 1) return; // no "★ 0"
+    const stars = document.getElementById("stars");
+    stars.textContent = `★ ${repo.stargazers_count.toLocaleString("en-US")}`;
+    stars.hidden = false;
+  })
+  .catch(() => {});

@@ -1,0 +1,787 @@
+/* sqlive.kcrz.dev: a dark dev-tool page with one light source, the end card of the launch video made a page. */
+:root {
+  color-scheme: dark;
+  --bg: #07080c;
+  --paper: #10121a;
+  --paper-2: #171a24;
+  --ink: #f4f4f5;
+  --ink-soft: #c4c4cc;
+  --mute: #8b8b94;
+  --live: #ff3b30;
+  --glow: 45, 140, 255;
+  --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+  --gutter: clamp(16px, 4vw, 56px);
+  --top: 68px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--top) + 16px);
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 17px/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+a {
+  color: inherit;
+}
+
+code {
+  font: 0.88em var(--mono);
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ink);
+}
+
+em {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* ---------- header ---------- */
+
+.top {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: var(--top);
+  padding: 0 var(--gutter);
+  transition: background 0.4s var(--ease), backdrop-filter 0.4s var(--ease);
+}
+
+.top[data-scrolled] {
+  background: rgba(7, 8, 12, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.mark {
+  position: relative;
+  justify-self: start;
+  font: 700 24px/1 var(--sans);
+  letter-spacing: -0.04em;
+  text-decoration: none;
+}
+
+.mark b,
+.giant::after {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 14px rgba(255, 59, 48, 0.7);
+  animation: pulse 2.4s var(--ease) infinite;
+}
+
+.mark b {
+  top: -1px;
+  right: -11px;
+  width: 7px;
+  height: 7px;
+}
+
+.nav {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.nav a {
+  padding: 7px 14px;
+  border-radius: 999px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  text-decoration: none;
+  transition: background 0.2s, color 0.2s;
+}
+
+.nav a:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+}
+
+.top .pill {
+  justify-self: end;
+}
+
+/* ---------- buttons ---------- */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 50px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font: 500 16px var(--sans);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.25s var(--ease), transform 0.25s var(--ease);
+}
+
+.pill.small {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+.pill.primary {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.pill.primary:hover {
+  background: #fff;
+}
+
+.pill.ghost {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ink);
+}
+
+.pill.ghost:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.arrow {
+  display: inline-block;
+  transition: transform 0.35s var(--ease);
+}
+
+.pill:hover .arrow {
+  transform: translateX(4px);
+}
+
+.pill:hover .arrow[data-up] {
+  transform: translateY(-3px);
+}
+
+.pill:focus-visible,
+.nav a:focus-visible,
+.mark:focus-visible,
+.touch:focus-visible,
+.done:focus-visible {
+  outline: 2px solid rgb(var(--glow));
+  outline-offset: 3px;
+}
+
+/* ---------- hero ---------- */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 80px);
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: calc(var(--top) + 32px) var(--gutter) 48px;
+  max-width: 1480px;
+  margin: 0 auto;
+  overflow-x: clip; /* the light and the rings reach past the edge, the page does not */
+}
+
+.hero h1 {
+  font-size: clamp(56px, 7.4vw, 118px);
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+}
+
+.hero h1 .line {
+  display: block;
+  animation: rise 1s var(--ease) both;
+}
+
+.hero h1 .line + .line {
+  animation-delay: 0.12s;
+}
+
+.hero h1 em {
+  color: var(--live);
+  font-size: 1.12em;
+  letter-spacing: -0.02em;
+}
+
+.lede {
+  max-width: 34em;
+  margin: 28px 0 0;
+  color: var(--ink-soft);
+  font-size: clamp(17px, 1.35vw, 19px);
+  animation: rise 1s var(--ease) 0.24s both;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 36px;
+}
+
+.hero .actions {
+  animation: rise 1s var(--ease) 0.34s both;
+}
+
+/* The board on a lit stage: one light source behind it, rings for depth. */
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: clamp(8px, 3vw, 40px) 0;
+  animation: float-in 1.2s var(--ease) 0.2s both;
+}
+
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: -18% -22%;
+  background:
+    radial-gradient(closest-side, rgba(var(--glow), 0.28), transparent 72%),
+    radial-gradient(60% 50% at 60% 70%, rgba(20, 184, 166, 0.12), transparent 70%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.rings {
+  position: absolute;
+  width: 128%;
+  max-width: 900px;
+  aspect-ratio: 1;
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.05);
+  stroke-width: 1;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.window {
+  position: relative;
+  width: min(100%, 620px);
+  margin: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 40px 120px -30px rgba(var(--glow), 0.45),
+    0 24px 60px -20px rgba(0, 0, 0, 0.8);
+  container-type: inline-size;
+}
+
+.chrome {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 14px;
+  background: var(--paper-2);
+}
+
+.lights {
+  display: flex;
+  gap: 7px;
+}
+
+.lights i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.address {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 14px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--mute);
+  font: 12.5px var(--mono);
+  white-space: nowrap;
+}
+
+.screen {
+  position: relative;
+}
+
+/* The board's own page in app mode: a toolbar 46px tall over a square board. */
+.screen iframe {
+  display: block;
+  width: 100%;
+  height: calc(100cqw + 46px);
+  border: 0;
+  background: var(--paper);
+}
+
+/* On a touch screen the board would take every swipe: it waits for a tap first. */
+.touch {
+  position: absolute;
+  inset: 46px 0 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.touch span {
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(7, 8, 12, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--ink);
+  font: 500 15px var(--sans);
+}
+
+.touch[hidden],
+.done[hidden] {
+  display: none;
+}
+
+.live {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 10px 16px;
+  background: var(--paper-2);
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 10px rgba(255, 59, 48, 0.8);
+  animation: pulse 2.4s var(--ease) infinite;
+}
+
+.done {
+  margin-left: auto;
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  font: 500 13px var(--sans);
+  cursor: pointer;
+}
+
+.under {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  color: var(--mute);
+  font-size: 15px;
+  text-align: center;
+}
+
+/* ---------- sections ---------- */
+
+main > section:not(.hero) {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(96px, 14vw, 180px) var(--gutter) 0;
+}
+
+section h2,
+.final h2 {
+  max-width: 15em;
+  font-size: clamp(40px, 5.6vw, 84px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+section h2 em,
+.final h2 em {
+  color: var(--live);
+}
+
+.sub {
+  max-width: 40em;
+  margin: 24px 0 0;
+  color: var(--ink-soft);
+}
+
+/* How it works: three steps, each a big outlined numeral, its words and its code. */
+.steps {
+  margin: clamp(48px, 7vw, 88px) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: clamp(48px, 6vw, 80px);
+}
+
+.step {
+  display: grid;
+  grid-template-columns: clamp(72px, 9vw, 130px) minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(20px, 3vw, 48px);
+  align-items: start;
+}
+
+.num {
+  font: 600 clamp(80px, 10vw, 150px) / 0.8 var(--sans);
+  letter-spacing: -0.05em;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.28);
+}
+
+.step h3 {
+  font-size: clamp(22px, 2vw, 28px);
+  letter-spacing: -0.02em;
+}
+
+.step p {
+  margin: 12px 0 0;
+  color: var(--ink-soft);
+}
+
+.code {
+  margin: 0;
+  padding: 22px 24px;
+  overflow-x: auto;
+  border-radius: 18px;
+  background: var(--paper);
+  color: #e4e4e7;
+  font: 14px/1.65 var(--mono);
+}
+
+.kw {
+  color: #ff8fb8;
+}
+.str {
+  color: #8ee6a8;
+}
+.fn {
+  color: #8cc8ff;
+}
+.cm,
+.pr {
+  color: #6f6f78;
+}
+.out {
+  color: var(--ink-soft);
+}
+
+/* What re-runs: three soft plates, no lines. */
+.plates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: clamp(40px, 6vw, 72px);
+}
+
+.plate {
+  padding: clamp(24px, 2.6vw, 36px);
+  border-radius: 22px;
+  background: var(--paper);
+}
+
+.plate h3 {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+
+.plate p {
+  margin: 12px 0 0;
+  color: var(--ink-soft);
+}
+
+.refuse {
+  margin: 28px 0 0;
+  color: var(--mute);
+}
+
+/* Speed: one big number, three bars, the fine print in full. */
+.figure {
+  display: grid;
+  grid-template-columns: auto minmax(0, 26em);
+  align-items: end;
+  gap: 20px 40px;
+  margin-top: clamp(40px, 6vw, 72px);
+}
+
+.big {
+  margin: 0;
+  font: 600 clamp(96px, 15vw, 220px) / 0.82 var(--sans);
+  letter-spacing: -0.06em;
+}
+
+.big span {
+  margin-left: 0.08em;
+  color: var(--mute);
+  font: 400 0.28em var(--sans);
+  letter-spacing: -0.01em;
+}
+
+.caption {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 19px;
+}
+
+.bars {
+  display: grid;
+  gap: 10px;
+  margin-top: clamp(40px, 5vw, 64px);
+  --scale: 1.9;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: minmax(150px, 17em) minmax(0, 1fr) 5.5em;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 20px;
+  border-radius: 16px;
+  background: var(--paper);
+  font-size: 15px;
+}
+
+.bar .name {
+  color: var(--ink-soft);
+}
+
+.bar .val {
+  font: 500 15px var(--mono);
+  text-align: right;
+}
+
+.track {
+  height: 10px;
+}
+
+.track i {
+  display: block;
+  height: 100%;
+  width: calc(var(--v) / var(--scale) * 100%);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.bar.sqlive .track i {
+  background: var(--live);
+  box-shadow: 0 0 16px rgba(255, 59, 48, 0.45);
+}
+
+.bar.sqlive.dim .track i {
+  background: rgba(255, 59, 48, 0.45);
+  box-shadow: none;
+}
+
+.fine {
+  max-width: 52em;
+  margin: 24px 0 0;
+  color: var(--mute);
+  font-size: 14.5px;
+}
+
+/* ---------- final + footer: one lit block, the wordmark cut by the edge ---------- */
+
+.end {
+  position: relative;
+  margin-top: clamp(120px, 16vw, 200px);
+  padding: clamp(80px, 10vw, 140px) var(--gutter) 0;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 520px at 50% 0%, rgba(var(--glow), 0.2), transparent 70%),
+    radial-gradient(800px 600px at 50% 100%, rgba(20, 184, 166, 0.08), transparent 70%),
+    #0a0c13;
+  text-align: center;
+}
+
+.final h2 {
+  margin: 0 auto;
+}
+
+.final .actions {
+  justify-content: center;
+}
+
+.facts {
+  max-width: 34em;
+  margin: 28px auto 0;
+  color: var(--mute);
+  font-size: 15px;
+}
+
+.credits {
+  margin: clamp(64px, 8vw, 96px) 0 0;
+  color: var(--mute);
+  font-size: 14px;
+}
+
+.credits a {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.credits a:hover {
+  text-decoration: underline;
+}
+
+/* The q keeps its tail: the edge cuts below the baseline, not on it. */
+.giant {
+  position: relative;
+  width: max-content;
+  margin: 24px auto 0;
+  padding-bottom: 0.12em;
+  font: 700 clamp(120px, 30vw, 480px) / 0.74 var(--sans);
+  letter-spacing: -0.06em;
+  color: rgba(255, 255, 255, 0.92);
+  user-select: none;
+}
+
+.giant::after {
+  content: "";
+  top: 0.1em;
+  right: -0.09em;
+  width: 0.075em;
+  height: 0.075em;
+  box-shadow: 0 0 0.12em rgba(255, 59, 48, 0.75);
+}
+
+/* ---------- motion ---------- */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+
+@keyframes float-in {
+  from {
+    opacity: 0;
+    transform: translateY(48px) scale(0.97);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .reveal > * {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 40%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* ---------- smaller screens ---------- */
+
+@media (max-width: 1040px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    padding-top: calc(var(--top) + 48px);
+  }
+  .hero h1 {
+    font-size: clamp(56px, 12vw, 118px);
+  }
+  .step {
+    grid-template-columns: clamp(64px, 12vw, 110px) minmax(0, 1fr);
+  }
+  .step .code {
+    grid-column: 2;
+  }
+  .plates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .nav {
+    display: none;
+  }
+  .top {
+    grid-template-columns: 1fr auto;
+  }
+  .step {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .step .code {
+    grid-column: auto;
+  }
+  .num {
+    font-size: 72px;
+  }
+  .code {
+    padding: 18px;
+    font-size: 12.5px;
+  }
+  .figure {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+  }
+  .bar .track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .address {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .top .pill {
+    padding: 0 14px;
+  }
+  .actions .pill {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

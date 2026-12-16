@@ -1,0 +1,36 @@
+// sqlive.kcrz.dev: the header's tone on scroll, how many people have the board open, and on a touch
+// screen a tap before the board takes the finger (otherwise it would take every swipe down the page).
+const header = document.getElementById("top");
+const onScroll = () => header.toggleAttribute("data-scrolled", scrollY > 8);
+addEventListener("scroll", onScroll, { passive: true });
+onScroll();
+
+// The board's own count of open pages; this page counts once, through the board in it.
+const viewers = document.getElementById("viewers");
+async function count() {
+  try {
+    const res = await fetch("/api/health", { cache: "no-store" });
+    const { viewers: n } = await res.json();
+    if (typeof n === "number" && n > 0) {
+      viewers.textContent = n === 1 ? "You have the board to yourself, with the bots" : `${n} people have this board open right now`;
+    }
+  } catch {
+    // The caption keeps what it said.
+  }
+}
+count();
+setInterval(() => document.visibilityState === "visible" && count(), 5000);
+
+const touch = document.querySelector(".touch");
+const done = document.querySelector(".done");
+if (matchMedia("(pointer: coarse)").matches) {
+  touch.hidden = false;
+  touch.addEventListener("click", () => {
+    touch.hidden = true;
+    done.hidden = false;
+  });
+  done.addEventListener("click", () => {
+    touch.hidden = false;
+    done.hidden = true;
+  });
+}

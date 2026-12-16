@@ -391,31 +391,16 @@ a {
   line-height: 1.6;
 }
 
-/* Who backs the project: one quiet line under everything else. */
-.sponsors {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 18px;
+/* Who made it and where it runs: one quiet line under everything else. */
+.credits {
   margin-top: 40px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
   color: var(--faint);
   font-size: 13.5px;
 }
 
-.sponsors a {
-  color: var(--fg);
+.credits a {
+  color: var(--muted);
   font-weight: 600;
-  text-decoration: none;
-}
-
-.sponsors a:hover {
-  text-decoration: underline;
-}
-
-.sponsors .note {
-  color: var(--faint);
 }
 
 @media (max-width: 860px) {
@@ -459,7 +444,7 @@ a {
 .app .term,
 .app .meta,
 .app .try,
-.app .sponsors,
+.app .credits,
 .app .hint {
   display: none;
 }

@@ -4,6 +4,8 @@
 
 Статус: прототип. TypeScript без зависимостей, встроенный `node:sqlite`: Node 26+ или Bun 1.4+ (тесты проходят и под `npm test`, и под `bun test`).
 
+Сайт с живой общей доской: https://sqlive.kcrz.dev (исходники в [`site/`](site)).
+
 ```ts
 import { LiveDatabase } from "sqlive";
 

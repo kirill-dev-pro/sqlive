@@ -66,7 +66,7 @@ sqlite3 examples/draw/draw.db "insert into strokes (client, no, color, width, po
 
 ## Деплой
 
-Демо работает на https://sqlive.kcrz.dev: Bunderhost собирает его из этого репозитория на нашем сервере de4 и там же запускает. Образ описан в [`Dockerfile.bunderhost`](../../Dockerfile.bunderhost) в корне репозитория (`oven/bun`, `bun examples/draw/server.ts`, порт 3000, проверка `/api/health`). В [`deploy/`](../../deploy) лежит пакет для Bunderhost, это `rootDirectory` проекта: блюпринт, `package.json` и пустой журнал миграций. Bunderhost требует от пакета зависимость `bunderstack` и журнал миграций, поэтому они там есть, но образ их не использует. В сам sqlive эта зависимость не попадает.
+Демо работает на https://sqlive.kcrz.dev/demo, а на https://sqlive.kcrz.dev сайт sqlive ([`site/`](../../site)) с этой же доской на первом экране. Обоих отдаёт этот сервер: с `SITE=<папка сайта>` он показывает сайт на `/`, его файлы на `/site/…`, а холст на `/demo`. Bunderhost собирает всё из этого репозитория на нашем сервере de4 и там же запускает. Образ описан в [`Dockerfile.bunderhost`](../../Dockerfile.bunderhost) в корне репозитория (`oven/bun`, `bun examples/draw/server.ts`, порт 3000, проверка `/api/health`). В [`deploy/`](../../deploy) лежит пакет для Bunderhost, это `rootDirectory` проекта: блюпринт, `package.json` и пустой журнал миграций. Bunderhost требует от пакета зависимость `bunderstack` и журнал миграций, поэтому они там есть, но образ их не использует. В сам sqlive эта зависимость не попадает.
 
 Доска живёт в одном SQLite-файле на диске de4, внутри контейнера (`/app/data/draw.db`). Тома Bunderhost не подключает, поэтому новый деплой начинает с пустой доски, а экземпляр сервера должен быть один.
 

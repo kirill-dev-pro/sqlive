@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>sqlive: live queries for SQLite</title>
+    <meta name="description" content="sqlive turns any SQLite SELECT into a subscription: when a commit can change its rows, it runs again and you get the rows that were added, changed or removed, whoever wrote them." />
+    <meta property="og:title" content="sqlive: live queries for SQLite" />
+    <meta property="og:description" content="Any SELECT, live. Any writer, even the sqlite3 shell. One SQLite file, no database server." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://sqlive.kcrz.dev/" />
+    <meta property="og:image" content="https://sqlive.kcrz.dev/site/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#07080c" />
+    <link rel="icon" href="/site/icon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/site/site.css" />
+  </head>
+  <body>
+    <header class="top" id="top">
+      <a class="mark" href="/" aria-label="sqlive">sqlive<b aria-hidden="true"></b></a>
+      <nav class="nav" aria-label="Sections">
+        <a href="#how">How it works</a>
+        <a href="#engine">What re-runs</a>
+        <a href="#speed">Speed</a>
+      </nav>
+      <a class="pill primary small" href="#board">Draw on the board <span class="arrow" aria-hidden="true">→</span></a>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <h1><span class="line">Every SELECT,</span> <span class="line"><em>live.</em></span></h1>
+          <p class="lede">
+            sqlive turns any SQLite query into a subscription. When a commit can change its rows, the query runs again and you get the rows that
+            were added, changed or&nbsp;removed, whoever wrote them, even the <code>sqlite3</code>&nbsp;shell.
+          </p>
+          <div class="actions">
+            <a class="pill primary" href="#how">See how it works <span class="arrow" aria-hidden="true">→</span></a>
+            <a class="pill ghost" href="/demo">Open the full demo</a>
+          </div>
+        </div>
+
+        <div class="stage" id="board">
+          <svg class="rings" viewBox="0 0 800 800" aria-hidden="true">
+            <circle cx="400" cy="400" r="180" /><circle cx="400" cy="400" r="260" /><circle cx="400" cy="400" r="340" /><circle cx="400" cy="400" r="398" />
+          </svg>
+          <figure class="window">
+            <div class="chrome">
+              <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="address">sqlive.kcrz.dev/demo</span>
+            </div>
+            <div class="screen">
+              <iframe src="/demo?app" title="The shared board: draw on it, everyone sees it" loading="eager"></iframe>
+              <button class="touch" type="button" hidden><span>Tap to draw</span></button>
+            </div>
+            <figcaption class="live">
+              <span class="dot" aria-hidden="true"></span>
+              <span id="viewers">One board for everyone</span>
+              <button class="done" type="button" hidden>Done drawing</button>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <p class="under">
+        Every stroke on this board is a row in one SQLite file on our server. Each page that has it open watches
+        <code>select … from strokes</code>, and bots draw on it with everyone. It is cleared every five minutes.
+      </p>
+
+      <section class="how reveal" id="how">
+        <h2>Watch a query. Write from <em>anywhere.</em></h2>
+        <ol class="steps">
+          <li class="step">
+            <span class="num" aria-hidden="true">1</span>
+            <div class="text">
+              <h3>Watch any SELECT</h3>
+              <p>Joins, aggregates, window functions, CTEs. <code>watch()</code> runs the query once, gives you its rows now and every change after that.</p>
+            </div>
+            <pre class="code"><span class="kw">import</span> { LiveDatabase } <span class="kw">from</span> <span class="str">"sqlive"</span>;
+
+<span class="kw">const</span> db = <span class="kw">new</span> <span class="fn">LiveDatabase</span>(<span class="str">"app.db"</span>);
+<span class="kw">const</span> top = db.<span class="fn">watch</span>(
+  <span class="str">`select player, sum(points) as total from scores
+   group by player order by total desc, player limit 2`</span>,
+  [],
+  { key: (row) =&gt; row.player },
+);</pre>
+          </li>
+          <li class="step">
+            <span class="num" aria-hidden="true">2</span>
+            <div class="text">
+              <h3>Write from anywhere</h3>
+              <p>
+                Your app, another process, a cron job, the <code>sqlite3</code> shell. The capture triggers live in the database file, so every
+                writer notes what it changed, and sqlive hears the commit through the WAL file.
+              </p>
+            </div>
+            <pre class="code"><span class="cm"># another terminal, no sqlive in sight</span>
+<span class="pr">$</span> sqlite3 app.db <span class="str">"insert into scores
+    values ('Jo', 25), ('Ada', 5)"</span></pre>
+          </li>
+          <li class="step">
+            <span class="num" aria-hidden="true">3</span>
+            <div class="text">
+              <h3>Get the rows that changed</h3>
+              <p>Not the whole result again: the rows that came in, went out or changed, with their old values and positions.</p>
+            </div>
+            <pre class="code"><span class="kw">for await</span> (<span class="kw">const</span> e <span class="kw">of</span> top) {
+  console.<span class="fn">log</span>(e.kind, e.row.player, e.row.total);
+}
+
+<span class="out">removed Lin 80
+added Jo 100
+changed Ada 95</span></pre>
+          </li>
+        </ol>
+      </section>
+
+      <section class="engine reveal" id="engine">
+        <h2>Only what a commit can <em>change</em> runs again.</h2>
+        <p class="sub">Every commit goes through three filters. None of them can miss a change: each only sets aside queries that certainly did not change.</p>
+        <div class="plates">
+          <article class="plate">
+            <h3>Tables</h3>
+            <p>A commit wakes only the queries that read the tables it wrote.</p>
+          </article>
+          <article class="plate">
+            <h3>Columns</h3>
+            <p>An <code>UPDATE</code> wakes a query only if it changed a column the query reads.</p>
+          </article>
+          <article class="plate">
+            <h3>Rows</h3>
+            <p>
+              For filters, joins, <code>ORDER&nbsp;BY</code> and <code>LIMIT</code>, sqlive runs the query itself on just the changed rows. A thousand
+              chat rooms on one SQL cost one check.
+            </p>
+          </article>
+        </div>
+        <p class="refuse">
+          What it can’t follow, it refuses, and says why: <code>random()</code>, <code>'now'</code>, temporary and virtual tables.
+        </p>
+      </section>
+
+      <section class="speed reveal" id="speed">
+        <h2>Kyber’s own benchmark, on <em>one</em> machine.</h2>
+        <div class="figure">
+          <p class="big">0.49<span>ms</span></p>
+          <p class="caption">
+            from a write to a checked top&nbsp;10 on the reader, when the app writes itself: 1.4× less than Kyber on Postgres, same Mac, same
+            fsync.
+          </p>
+        </div>
+        <div class="bars" role="table" aria-label="Median latency, fsync on commit">
+          <div class="bar sqlive" role="row" style="--v: 0.49">
+            <span class="name" role="cell">sqlive, the app writes</span><span class="track" role="cell"><i></i></span><span class="val" role="cell">0.49 ms</span>
+          </div>
+          <div class="bar" role="row" style="--v: 0.69">
+            <span class="name" role="cell">Kyber (Postgres)</span><span class="track" role="cell"><i></i></span><span class="val" role="cell">0.69 ms</span>
+          </div>
+          <div class="bar sqlive dim" role="row" style="--v: 1.73">
+            <span class="name" role="cell">sqlive, another process writes</span><span class="track" role="cell"><i></i></span><span class="val" role="cell">1.73 ms</span>
+          </div>
+        </div>
+        <p class="fine">
+          Medians of Kyber’s leaderboard race (1,000 players), three rounds on an Apple M5 Pro. A writer in another process is slower for
+          sqlive: SQLite says nothing when a commit becomes visible, so sqlive finds out by polling for a few milliseconds after each WAL write.
+          With a full flush to the SSD all three wait for the disk, about 4.5&nbsp;ms. With no wait for the disk: sqlive 0.48&nbsp;ms, Kyber 0.70,
+          SpacetimeDB 0.72.
+        </p>
+      </section>
+    </main>
+
+    <footer class="end">
+      <div class="final reveal">
+        <h2>Draw something. <em>Everyone</em> sees it.</h2>
+        <div class="actions">
+          <a class="pill primary" href="#board">Back to the board <span class="arrow" data-up aria-hidden="true">↑</span></a>
+          <a class="pill ghost" href="/demo">Open the full demo</a>
+        </div>
+        <p class="facts">A prototype: TypeScript with no dependencies on the built-in SQLite of Node 26+ or Bun 1.4+. One file, no database server.</p>
+      </div>
+      <p class="credits">
+        Built by <a href="https://kcrz.dev" target="_blank" rel="noopener noreferrer">kcrz</a> · Hosted on
+        <a href="https://bunderhost.kcrz.dev" target="_blank" rel="noopener noreferrer">Bunderhost</a>
+      </p>
+      <p class="giant" aria-hidden="true">sqlive</p>
+    </footer>
+
+    <script src="/site/site.js" defer></script>
+  </body>
+</html>

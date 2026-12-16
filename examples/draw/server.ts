@@ -41,6 +41,8 @@ const stripTypes = nodeModule.stripTypeScriptTypes
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(here, "public");
+/** sqlive's own site (SITE=its directory), as sqlive.kcrz.dev runs it: its page at /, its files under /site/, the board at /demo. */
+const SITE = process.env.SITE ? path.resolve(process.env.SITE) : undefined;
 const PORT = Number(process.env.PORT ?? 5180);
 const HOST = process.env.HOST ?? "127.0.0.1";
 const FILE = path.resolve(process.env.DB ?? path.join(here, "draw.db"));
@@ -379,12 +381,24 @@ const TYPES: Record<string, string> = {
   ".ts": "text/javascript; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".png": "image/png",
 };
 const stripped = new Map<string, { mtime: number; code: string }>();
 
+/** The directory a path is served from, and the path within it. */
+function locate(pathname: string): [string, string] {
+  if (SITE) {
+    if (pathname === "/") return [SITE, "/index.html"];
+    if (pathname.startsWith("/site/")) return [SITE, pathname.slice("/site".length)];
+    if (pathname === "/demo" || pathname === "/demo/") return [PUBLIC, "/index.html"];
+  }
+  return [PUBLIC, pathname === "/" ? "/index.html" : pathname];
+}
+
 async function serveFile(pathname: string, res: http.ServerResponse) {
-  const file = path.join(PUBLIC, path.normalize(pathname === "/" ? "/index.html" : pathname));
-  if (!file.startsWith(PUBLIC + path.sep)) return void res.writeHead(404).end();
+  const [root, rest] = locate(pathname);
+  const file = path.join(root, path.normalize(rest));
+  if (!file.startsWith(root + path.sep)) return void res.writeHead(404).end();
   try {
     const info = await stat(file);
     let body: string | Buffer;

@@ -6,8 +6,12 @@
 
 Сайт с живой общей доской и документацией: https://sqlive.kcrz.dev (исходники в [`site/`](site)). [English](README.md)
 
+```sh
+npm install @kcrz/sqlive     # или: bun add @kcrz/sqlive
+```
+
 ```ts
-import { LiveDatabase } from "sqlive";
+import { LiveDatabase } from "@kcrz/sqlive";
 
 const db = new LiveDatabase("app.db");
 const live = db.watch(

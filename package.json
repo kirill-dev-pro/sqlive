@@ -1,5 +1,5 @@
 {
-  "name": "sqlive",
+  "name": "@kcrz/sqlive",
   "version": "0.1.0",
   "description": "Live queries for SQLite: any SELECT becomes a subscription, re-run only when a commit can change it, delivered as the rows that changed",
   "type": "module",
@@ -33,6 +33,9 @@
     "LICENSE",
     "README.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=26"
   },

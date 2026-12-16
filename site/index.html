@@ -87,7 +87,7 @@
               <h3>Watch any SELECT</h3>
               <p>Joins, aggregates, window functions, CTEs. <code>watch()</code> runs the query once, gives you its rows now and every change after that.</p>
             </div>
-            <pre class="code"><span class="kw">import</span> { LiveDatabase } <span class="kw">from</span> <span class="str">"sqlive"</span>;
+            <pre class="code"><span class="kw">import</span> { LiveDatabase } <span class="kw">from</span> <span class="str">"@kcrz/sqlive"</span>;
 
 <span class="kw">const</span> db = <span class="kw">new</span> <span class="fn">LiveDatabase</span>(<span class="str">"app.db"</span>);
 <span class="kw">const</span> top = db.<span class="fn">watch</span>(
@@ -184,12 +184,12 @@ changed Ada 95</span></pre>
         <h2>Get started in <em>a minute.</em></h2>
         <p class="sub">Node 26+ or Bun 1.4+ and nothing else: sqlive has no dependencies and uses the SQLite built into the runtime.</p>
         <div class="install">
-          <code>npm install sqlive</code>
-          <button class="copy" type="button" data-copy="npm install sqlive">Copy</button>
+          <code>npm install @kcrz/sqlive</code>
+          <button class="copy" type="button" data-copy="npm install @kcrz/sqlive">Copy</button>
         </div>
         <div class="start-grid">
           <pre class="code"><span class="cm">// app.ts</span>
-<span class="kw">import</span> { LiveDatabase } <span class="kw">from</span> <span class="str">"sqlive"</span>;
+<span class="kw">import</span> { LiveDatabase } <span class="kw">from</span> <span class="str">"@kcrz/sqlive"</span>;
 
 <span class="kw">const</span> db = <span class="kw">new</span> <span class="fn">LiveDatabase</span>(<span class="str">"app.db"</span>);
 db.<span class="fn">exec</span>(<span class="str">`create table if not exists todos
@@ -230,7 +230,7 @@ console.<span class="fn">log</span>(<span class="str">`${open.data.length} open 
         <a href="https://bunderhost.kcrz.dev" target="_blank" rel="noopener noreferrer">Bunderhost</a> ·
         <a href="/docs">Docs</a> ·
         <a href="https://github.com/kirill-dev-pro/sqlive" target="_blank" rel="noopener noreferrer">GitHub</a> ·
-        <a href="https://www.npmjs.com/package/sqlive" target="_blank" rel="noopener noreferrer">npm</a>
+        <a href="https://www.npmjs.com/package/@kcrz/sqlive" target="_blank" rel="noopener noreferrer">npm</a>
       </p>
       <p class="giant" aria-hidden="true">sqlive</p>
     </footer>

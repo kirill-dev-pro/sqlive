@@ -7,11 +7,11 @@ Site, live demo and docs: **https://sqlive.kcrz.dev** · [Русский](README
 Status: prototype. TypeScript with no dependencies, on the built-in SQLite of Node 26+ (`node:sqlite`) or Bun 1.4+.
 
 ```sh
-npm install sqlive     # or: bun add sqlive
+npm install @kcrz/sqlive     # or: bun add @kcrz/sqlive
 ```
 
 ```ts
-import { LiveDatabase } from "sqlive";
+import { LiveDatabase } from "@kcrz/sqlive";
 
 const db = new LiveDatabase("app.db");
 const top = db.watch(

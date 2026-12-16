@@ -52,10 +52,10 @@
         <section id="install">
           <h2>Install</h2>
           <div class="install">
-            <code>npm install sqlive</code>
-            <button class="copy" type="button" data-copy="npm install sqlive">Copy</button>
+            <code>npm install @kcrz/sqlive</code>
+            <button class="copy" type="button" data-copy="npm install @kcrz/sqlive">Copy</button>
           </div>
-          <p>or <code>bun add sqlive</code>. It needs <strong>Node 26+</strong> (<code>node:sqlite</code>) or <strong>Bun 1.4+</strong>, and nothing else.</p>
+          <p>or <code>bun add @kcrz/sqlive</code>. It needs <strong>Node 26+</strong> (<code>node:sqlite</code>) or <strong>Bun 1.4+</strong>, and nothing else.</p>
           <p>
             The database must be a file, not <code>:memory:</code>: live queries read it on a connection of their own. sqlive switches the file
             to WAL mode and adds its triggers and <code>_sqlive_*</code> tables to it (<code>db.uninstall()</code> takes them out again).
@@ -65,7 +65,7 @@
         <section id="start">
           <h2>Quick start</h2>
           <pre class="code" data-lang="ts">// app.ts
-import { LiveDatabase } from "sqlive";
+import { LiveDatabase } from "@kcrz/sqlive";
 
 const db = new LiveDatabase("app.db");
 db.exec(`create table if not exists todos
@@ -113,7 +113,7 @@ db.transaction(() =&gt; {
             parameters, so each commit runs it once for all of them, and a commit that changes nothing it reads doesn’t run it at all.
           </p>
           <pre class="code" data-lang="ts">import http from "node:http";
-import { LiveDatabase } from "sqlive";
+import { LiveDatabase } from "@kcrz/sqlive";
 
 const db = new LiveDatabase("app.db");
 const TOP = "select player, score from scores order by score desc, player limit 10";
@@ -152,7 +152,7 @@ function join(room: string, socket: { send(data: string): void }) {
             conditional update claims each job, so several workers can share the queue.
           </p>
           <pre class="code" data-lang="ts">// worker.ts, its own process
-import { LiveDatabase } from "sqlive";
+import { LiveDatabase } from "@kcrz/sqlive";
 
 const db = new LiveDatabase("app.db");
 type Job = { id: number; kind: string; payload: string };
@@ -276,7 +276,7 @@ $ sqlite3 app.db "insert into jobs (kind, payload, status)
             <code>strftime('%s')</code>), temporary tables, <code>pragma_*</code> functions, virtual tables such as FTS, attached databases,
             non-deterministic functions of your own, and anything but one read-only <code>SELECT</code>.
           </p>
-          <pre class="code" data-lang="ts">import { Refused } from "sqlive";
+          <pre class="code" data-lang="ts">import { Refused } from "@kcrz/sqlive";
 
 try {
   db.watch("select * from todos where created &gt; unixepoch('now') - 3600");
@@ -322,7 +322,7 @@ try {
         Built by <a href="https://kcrz.dev" target="_blank" rel="noopener noreferrer">kcrz</a> · Hosted on
         <a href="https://bunderhost.kcrz.dev" target="_blank" rel="noopener noreferrer">Bunderhost</a> ·
         <a href="https://github.com/kirill-dev-pro/sqlive" target="_blank" rel="noopener noreferrer">GitHub</a> ·
-        <a href="https://www.npmjs.com/package/sqlive" target="_blank" rel="noopener noreferrer">npm</a>
+        <a href="https://www.npmjs.com/package/@kcrz/sqlive" target="_blank" rel="noopener noreferrer">npm</a>
       </p>
     </footer>
 

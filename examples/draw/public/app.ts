@@ -384,14 +384,16 @@ function paintPeer(p: Peer) {
   }
 }
 
-/** A pointer's name on a dark tag beside it, in pixels. */
+/** A pointer's name on a dark tag beside it, in pixels: below and to the right, or the other way by an edge. */
 function paintName(name: string, p: Peer) {
-  const x = cssWidth / 2 + p.x * scale + 9;
-  const y = cssHeight / 2 + p.y * scale + 7;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.globalAlpha = 1;
   ctx.font = "600 11.5px ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
   const w = ctx.measureText(name).width;
+  const px = cssWidth / 2 + p.x * scale;
+  const py = cssHeight / 2 + p.y * scale;
+  const x = px + 9 + w + 26 > cssWidth - 4 ? px - 9 - (w + 26) : px + 9;
+  const y = py + 7 + 19 > cssHeight - 4 ? py - 7 - 19 : py + 7;
   ctx.fillStyle = "rgba(22, 22, 26, 0.9)";
   ctx.beginPath();
   ctx.roundRect(x, y, w + 26, 19, 6);

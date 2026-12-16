@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Общий холст на SQLite</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 24c5-1 7-9 12-11s9 3 10-2' fill='none' stroke='%235aa9ff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="head">
+        <h1>Общий холст на&nbsp;SQLite</h1>
+        <p>
+          Рисуйте слева: каждый штрих пишется строками в&nbsp;SQLite и&nbsp;возвращается на&nbsp;все открытые страницы живыми запросами
+          <a href="https://github.com/reylosql/kyber" target="_blank" rel="noopener noreferrer">как в&nbsp;Kyber</a>, только на&nbsp;sqlive.
+          Доска у&nbsp;всех одна и&nbsp;та&nbsp;же: это строки таблицы <code>strokes</code>. Раз в&nbsp;5&nbsp;минут её&nbsp;стирают, и&nbsp;боты рисуют на&nbsp;ней
+          новую картинку; начнёте рисовать в&nbsp;тишине&nbsp;— бот присоединится. Справа&nbsp;— живой запрос к&nbsp;таблице <code>events</code>: то&nbsp;же, что печатает <code>node tail.ts</code> в&nbsp;соседнем терминале.
+        </p>
+      </header>
+
+      <div class="band">
+        <section class="pane draw" aria-label="Холст">
+          <div class="bar">
+            <div class="group" id="colors" role="group" aria-label="Цвет"></div>
+            <span class="sep" aria-hidden="true"></span>
+            <div class="group" id="widths" role="group" aria-label="Толщина"></div>
+            <span class="spacer"></span>
+            <span class="viewers" id="viewers" title="Сейчас смотрят">
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 3.5C4.6 3.5 2.1 6 1.2 8c.9 2 3.4 4.5 6.8 4.5s5.9-2.5 6.8-4.5c-.9-2-3.4-4.5-6.8-4.5Z" />
+                <circle cx="8" cy="8" r="2.2" />
+              </svg>
+              <span id="viewer-count">–</span>
+            </span>
+          </div>
+          <div class="canvas-wrap" id="canvas-wrap">
+            <canvas id="canvas"></canvas>
+            <div class="hint" id="hint" hidden>Рисуйте мышью, пальцем или&nbsp;зажмите&nbsp;<kbd>D</kbd></div>
+            <div class="offline" id="offline" hidden>Нет связи с&nbsp;сервером, переподключаюсь…</div>
+          </div>
+        </section>
+
+        <section class="pane term" aria-label="Живой запрос">
+          <div class="tabs" role="tablist" aria-label="Вид">
+            <button type="button" role="tab" data-tab="out" aria-selected="true">node tail.ts</button>
+            <button type="button" role="tab" data-tab="code" aria-selected="false">tail.ts</button>
+            <button type="button" role="tab" data-tab="sql" aria-selected="false">schema.sql</button>
+          </div>
+          <div class="panel out" data-panel="out" id="term" aria-live="off">
+            <div><span class="prompt">$</span> node tail.ts</div>
+            <div>Streaming events from draw.db...</div>
+            <div id="out"></div>
+          </div>
+          <pre class="panel code" data-panel="code" hidden><span class="kw">import</span> { LiveDatabase } <span class="kw">from</span> <span class="str">"sqlive"</span>;
+
+<span class="kw">interface</span> <span class="ty">Event</span> {
+  id: <span class="ty">number</span>;
+  type: <span class="ty">string</span>;
+  data: <span class="ty">string</span>; <span class="cm">// JSON</span>
+}
+
+<span class="kw">const</span> db = <span class="kw">new</span> <span class="fn">LiveDatabase</span>(<span class="str">"draw.db"</span>);
+
+<span class="kw">const</span> events = db.<span class="fn">watch</span>&lt;<span class="ty">Event</span>&gt;(
+  <span class="str">"select id, type, data from events order by id"</span>,
+  [], { key: (e) =&gt; e.id },
+);
+
+console.<span class="fn">log</span>(<span class="str">"Streaming events from draw.db..."</span>);
+<span class="kw">for await</span> (<span class="kw">const</span> e <span class="kw">of</span> events) { <span class="cm">// live change stream!</span>
+  <span class="kw">if</span> (e.kind === <span class="str">"added"</span>) console.<span class="fn">log</span>(e.row.type, JSON.<span class="fn">parse</span>(e.row.data));
+}</pre>
+          <pre class="panel code" data-panel="sql" hidden><span class="cm">-- what visitors did, the newest 2,000 kept</span>
+<span class="kw">create table</span> events (
+  id     <span class="ty">integer</span> <span class="kw">primary key autoincrement</span>,
+  type   <span class="ty">text</span> <span class="kw">not null</span>,
+  data   <span class="ty">text</span> <span class="kw">not null</span>,  <span class="cm">-- JSON</span>
+  client <span class="ty">text</span>,
+  at     <span class="ty">real</span> <span class="kw">not null</span>
+);
+
+<span class="cm">-- the board: one row per finished stroke, a click is a stroke of one point</span>
+<span class="kw">create table</span> strokes (id, client, no, color, width, points, at);
+
+<span class="cm">-- one row per visitor: the pointer and the stroke being drawn</span>
+<span class="kw">create table</span> cursors (client <span class="kw">primary key</span>, x, y, t, color, width, no, stroke, trail, at);
+
+<span class="cm">-- the live query tail.ts runs, and this pane shows</span>
+<span class="kw">select</span> id, type, data
+<span class="kw">from</span> events
+<span class="kw">order by</span> id;</pre>
+        </section>
+      </div>
+
+      <p class="meta" id="meta">Подключение к серверу…</p>
+
+      <section class="try">
+        <h2>Из другого терминала</h2>
+        <p>Любой писатель доходит до страниц: триггеры захвата лежат в самом файле базы, а сервер слышит каждый коммит через WAL-файл.</p>
+        <pre><span class="cm"># тот же живой запрос, но в другом процессе</span>
+node examples/draw/tail.ts
+
+<span class="cm"># стереть доску у всех (обычный node:sqlite, без sqlive)</span>
+node examples/draw/clear.ts
+
+<span class="cm"># нарисовать штрих прямо из sqlite3</span>
+sqlite3 examples/draw/draw.db "insert into strokes (client, no, color, width, points, at)
+  values ('sqlite3', cast(unixepoch('subsec') * 1000 as int), 'red', 10,
+          '[[-180,40,0],[-60,-90,120],[60,40,240],[180,-90,360]]', unixepoch('subsec') * 1000)"
+
+<span class="cm"># или написать в терминал справа</span>
+sqlite3 examples/draw/draw.db "insert into events (type, data, at) values ('hello', '{&quot;from&quot;:&quot;sqlite3&quot;}', 0)"</pre>
+      </section>
+
+      <footer class="sponsors">
+        <span>Спонсоры проекта</span>
+        <a href="https://www.microsoft.com" target="_blank" rel="noopener noreferrer">Microsoft</a>
+        <a href="https://bunderhost.kcrz.dev" target="_blank" rel="noopener noreferrer">Bunderhost</a>
+        <span class="note">на&nbsp;нём и&nbsp;работает это&nbsp;демо</span>
+      </footer>
+    </main>
+    <script type="module" src="/app.ts"></script>
+  </body>
+</html>

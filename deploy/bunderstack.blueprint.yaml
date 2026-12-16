@@ -1,0 +1,34 @@
+# For Bunderhost: a plain Bun server (examples/draw/server.ts), built from ../Dockerfile.bunderhost. It keeps
+# its own SQLite file; the database and the one bucket are here because a blueprint needs them, and stay empty.
+version: 1
+generator:
+  name: bunderstack
+  version: 0.28.1
+application:
+  framework: custom
+  scripts:
+    build: build
+    start: start
+bunderstack:
+  entry: ../examples/draw/server.ts
+  manifestVersion: 4
+resources:
+  database:
+    dialect: sqlite
+    migrationsDirectory: ./migrations
+    migrationMode: migrations
+    tables: []
+  storage:
+    defaultBucket: files
+    buckets:
+      - name: files
+        visibility: private
+  messaging:
+    channels: []
+environment: []
+background:
+  worker:
+    required: false
+  jobs: []
+  cron: []
+  maintenance: []

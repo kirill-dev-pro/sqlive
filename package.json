@@ -1,0 +1,22 @@
+{
+  "name": "sqlive",
+  "version": "0.1.0",
+  "description": "Live queries for SQLite: any SELECT, re-run only when a commit can change it, delivered as row events",
+  "type": "module",
+  "license": "MIT",
+  "exports": "./src/index.ts",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "bun examples/draw/server.ts",
+    "test": "node --test --test-concurrency=1 test/",
+    "typecheck": "tsc --noEmit",
+    "bench": "node examples/bench.ts",
+    "draw": "node --disable-warning=ExperimentalWarning examples/draw/server.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3"
+  }
+}

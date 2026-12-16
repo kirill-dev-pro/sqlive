@@ -1,0 +1,14 @@
+# The shared canvas (examples/draw) on Bun, as Bunderhost builds it on the de4 server: from the
+# repository root, with the Bunderhost package in deploy/ (the project's rootDirectory). sqlive has no
+# dependencies and Bun runs the TypeScript as it is, so nothing is installed or built.
+FROM oven/bun:1.4.5-slim
+WORKDIR /app
+COPY package.json ./
+COPY src ./src
+COPY examples/draw ./examples/draw
+RUN mkdir -p /app/data
+# The board lives in one SQLite file on the server's disk, inside the container: Bunderhost mounts no
+# volume, so a new deployment starts the board empty (the board is cleared every 5 minutes anyway).
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DB=/app/data/draw.db TUI=0
+EXPOSE 3000
+CMD ["bun", "examples/draw/server.ts"]

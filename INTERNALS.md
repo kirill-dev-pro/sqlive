@@ -111,3 +111,7 @@ The SpacetimeDB module reads the top 10 with a full pass over the league and a s
 - Under Bun, SQLite by default does not sync the WAL on each commit (`synchronous=NORMAL`); under Node it does (`FULL`). For the same durability run `db.exec("PRAGMA synchronous = FULL")`.
 - A commit from another thread or process is noticed about 1–1.5 ms later than one made through the same `LiveDatabase` (see above). There is no network protocol for browsers yet (like `kyber.next()`).
 - Tested on macOS. On Linux `fs.watch` uses inotify and should behave the same, but that has not been tested (the demo at sqlive.kcrz.dev runs on Linux under Bun, which polls instead).
+
+## Releasing
+
+Bump `version` in `package.json` and push to `main`. [`.github/workflows/publish.yml`](.github/workflows/publish.yml) typechecks, runs the tests on Node 26 and Bun on Linux, and, if that version is not on npm yet, publishes it as `@kcrz/sqlive`. npm trusts that workflow (trusted publishing over OIDC, with provenance), so no token is stored anywhere.

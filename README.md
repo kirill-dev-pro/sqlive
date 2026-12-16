@@ -1,169 +1,165 @@
 # sqlive
 
-Живые запросы для SQLite в духе [Kyber](https://github.com/reylosql/kyber): любой `SELECT` становится подпиской, после каждого коммита, который может изменить его результат, запрос перезапускается, а подписчик получает построчные события `added` / `removed` / `changed`.
+Live queries for SQLite, in the spirit of [Kyber](https://github.com/reylosql/kyber): any `SELECT` becomes a subscription. After every commit that can change its result the query runs again, and the subscriber gets the rows that were `added`, `changed` or `removed`, whoever made the commit, even the `sqlite3` shell.
 
-Статус: прототип. TypeScript без зависимостей, встроенный `node:sqlite`: Node 26+ или Bun 1.4+ (тесты проходят и под `npm test`, и под `bun test`).
+Site, live demo and docs: **https://sqlive.kcrz.dev** · [Русский](README.ru.md)
 
-Сайт с живой общей доской: https://sqlive.kcrz.dev (исходники в [`site/`](site)).
+Status: prototype. TypeScript with no dependencies, on the built-in SQLite of Node 26+ (`node:sqlite`) or Bun 1.4+.
+
+```sh
+npm install sqlive     # or: bun add sqlive
+```
 
 ```ts
 import { LiveDatabase } from "sqlive";
 
 const db = new LiveDatabase("app.db");
-const live = db.watch(
+const top = db.watch(
   `select player, sum(points) as total from scores
    group by player order by total desc, player limit 2`,
   [],
   { key: (row) => row.player },
 );
 
-for await (const e of live) {
+console.log(top.data); // the rows now
+
+for await (const e of top) {
   if (e.kind === "changed") console.log(e.row.player, e.previous.total, "→", e.row.total);
 }
 ```
 
-Писать можно откуда угодно: через `db.run()`, через любое другое соединение или процесс, даже из `sqlite3` в соседнем терминале:
+Writes can come from anywhere: `db.run()`, any other connection or process, even `sqlite3` in another terminal:
 
 ```console
-$ node examples/leaderboard.ts            # терминал 1
-$ sqlite3 leaderboard.db "insert into scores values ('Jo', 25), ('Ada', 5)"   # терминал 2
+$ node examples/leaderboard.ts            # terminal 1
+$ sqlite3 leaderboard.db "insert into scores values ('Jo', 25), ('Ada', 5)"   # terminal 2
 
 removed Lin 80
 added Jo 100
 changed Ada 90 → 95
 ```
 
-## Демо: общий холст
+The whole API, with examples and use cases: [sqlive.kcrz.dev/docs](https://sqlive.kcrz.dev/docs).
 
-То же демо, что на [kybersql.com/#demo](https://kybersql.com/#demo): все рисуют на одной доске, а рядом терминал с живым запросом к журналу действий. Всё, что видят страницы, выходит из SQLite через живые запросы, и доска у всех одинаковая: это строки таблицы `strokes`. По расписанию на ней вместе рисуют боты, потом доска стирается. Подробнее в [examples/draw](examples/draw/README.md).
+## Demo: a shared board
+
+The same demo as [kybersql.com/#demo](https://kybersql.com/#demo): everyone draws on one board, next to a terminal with a live query on the log of what people did. Everything the pages show comes out of SQLite through live queries, and the board is the same for everyone: it is the rows of the `strokes` table. Bots draw on it on a schedule, then it is cleared. It runs on the first screen of [sqlive.kcrz.dev](https://sqlive.kcrz.dev); more in [examples/draw](examples/draw/README.md).
 
 ```sh
-bun dev         # http://127.0.0.1:5180; в терминале живая таблица cursors
-npm run draw    # то же на Node
+bun dev         # http://127.0.0.1:5180, with a live table of cursors in the terminal
+npm run draw    # the same on Node
 ```
 
-## Как это устроено
+## How it works
 
-| Задача | Kyber (Postgres) | sqlive (SQLite) |
+| Task | Kyber (Postgres) | sqlive (SQLite) |
 |---|---|---|
-| Узнать, какие строки изменил коммит | фоновый воркер декодирует WAL (logical decoding) | триггеры `AFTER INSERT/UPDATE/DELETE` пишут в `_sqlive_log` rowid строк, маску изменённых колонок и старую версию строки. Триггеры хранятся в файле базы, поэтому срабатывают у любого писателя |
-| Узнать, что был коммит | WAL-декодер внутри сервера | `fs.watch` на файл `-wal` (задержка меньше 1 мс) плюс `PRAGMA data_version`. Коммит пишет страницы в WAL раньше, чем становится видимым (индекс в `-shm` обновляется после `fsync`, и событий от него нет), поэтому после записи в WAL `data_version` проверяется каждую миллисекунду ещё 12 мс, потом через 30 и 150 мс. Резервный опрос раз в секунду. Под Bun `fs.watch` молчит о записях в WAL, который соединение держит открытым, поэтому там `data_version` проверяется каждые 5 мс (в простое это около 0,8% одного ядра) |
-| Узнать, что читает запрос | хук в исполнителе: реально просканированные диапазоны индексов | authorizer при компиляции запроса: таблицы и колонки (через view, CTE и подзапросы) |
-| Решить, что перезапустить | индекс по ключам и диапазонам | три уровня, см. ниже |
-| Перезапустить | пачкой в одном снапшоте `REPEATABLE READ` | пачкой в одной read-транзакции на отдельном соединении (WAL: писатель не блокируется) |
-| Отдать изменения | позиционные правки + клиентский диф | диф по хэшам строк, события в форме Firestore (каждый индекс считается с учётом предыдущих событий пачки), перемещение строки = одно событие (LIS) |
-| Общие подписки | один запуск на одинаковые SQL + параметры | то же самое |
+| Learn which rows a commit changed | a background worker decodes the WAL (logical decoding) | `AFTER INSERT/UPDATE/DELETE` triggers write the rowid, a mask of changed columns and the old row to `_sqlive_log`. The triggers live in the database file, so they fire for every writer |
+| Learn that a commit happened | the WAL decoder inside the server | `fs.watch` on the `-wal` file (under 1 ms) plus `PRAGMA data_version`. A commit writes its pages to the WAL before it becomes visible (the `-shm` index is updated after `fsync`, with no event), so after a WAL write `data_version` is checked every millisecond for 12 ms, then at 30 and 150 ms. A fallback poll runs every second. Under Bun `fs.watch` says nothing of writes to a WAL another connection holds open, so there `data_version` is checked every 5 ms (about 0.8% of a core when idle) |
+| Learn what a query reads | a hook in the executor: the index ranges actually scanned | the authorizer while the query compiles: tables and columns (through views, CTEs and subqueries) |
+| Decide what to re-run | an index of keys and ranges | three levels, below |
+| Re-run | in a batch in one `REPEATABLE READ` snapshot | in a batch in one read transaction on a connection of its own (WAL: the writer is never blocked) |
+| Deliver the changes | positional edits plus a client-side diff | a diff by row hashes, Firestore-shaped events (each index counts the events before it in the batch), a moved row is one event (LIS) |
+| Shared subscriptions | one run for the same SQL and parameters | the same |
 
-### Три уровня сопоставления коммита с запросом
+### Three levels of matching a commit to a query
 
-Ни один уровень не может пропустить изменение. Каждый только отсеивает запросы, которые точно не изменились.
+No level can miss a change. Each only sets aside queries that certainly did not change.
 
-1. **Таблицы.** Коммит затрагивает только запросы, читающие его таблицы.
-2. **Колонки.** `UPDATE` затрагивает запрос, только если изменил колонку, которую тот читает, или rowid. Сравнение строгое (`COLLATE BINARY` + `typeof`), так что `'ada' → 'ADA'` в колонке `NOCASE` и `1 → 1.0` тоже считаются изменениями.
-3. **Строки.** Это аналог того, что Kyber делает через диапазоны индексов. Для «монотонных» запросов (inner join'ы таблиц, каждая встречается один раз; фильтры, `DISTINCT`, `ORDER BY`, `LIMIT`; без агрегатов, окон, подзапросов, outer join и `OFFSET`) результат зависит только от множества строк, прошедших фильтры и join'ы. Если коммит менял одну из таблиц запроса, sqlive запускает **сам запрос** на временной копии этой таблицы, где лежат только изменённые строки: сначала их версии до коммитов, потом текущие. Подстановка делается через CTE с тем же именем, что у таблицы. Копия создаётся из исходного `CREATE TABLE`, поэтому типы, affinity и collation совпадают, а индексы копируются. Если ни одна версия ничего не дала, результат не мог измениться. Подписки на один и тот же SQL с разными параметрами (1000 чат-комнат) проверяются **одним** запросом: параметры становятся строками CTE, а запрос выполняется как коррелированный подзапрос.
+1. **Tables.** A commit touches only the queries that read its tables.
+2. **Columns.** An `UPDATE` touches a query only if it changed a column the query reads, or the rowid. The comparison is strict (`COLLATE BINARY` plus `typeof`), so `'ada' → 'ADA'` in a `NOCASE` column and `1 → 1.0` count as changes too.
+3. **Rows.** The counterpart of what Kyber does with index ranges. For "monotonic" queries (inner joins of tables that each appear once; filters, `DISTINCT`, `ORDER BY`, `LIMIT`; no aggregates, windows, subqueries, outer joins or `OFFSET`) the result depends only on the set of rows that pass the filters and joins. If a commit changed one of the query's tables, sqlive runs **the query itself** on a temporary copy of that table holding only the changed rows: their versions before the commits, then the current ones. The copy stands in through a CTE named like the table; it is made from the original `CREATE TABLE`, so types, affinity and collations match, and its indexes are copied. If no version produced anything, the result could not have changed. Subscriptions to the same SQL with different parameters (1,000 chat rooms) are checked with **one** query: the parameters become rows of a CTE and the query runs as a correlated subquery.
 
-Форму запроса определяют по `EXPLAIN QUERY PLAN` и байткоду (`AggStep`, `OffsetLimit`, `NullRow`). Всё нераспознанное считается немонотонным: это стоит лишнего перезапуска, но не пропуска.
+The shape of a query is read from `EXPLAIN QUERY PLAN` and the bytecode (`AggStep`, `OffsetLimit`, `NullRow`). Anything unrecognized counts as non-monotonic: that costs an extra run, never a missed change.
 
-`db.explain(sql, params)` показывает, что отслеживается и почему строки нельзя проверить по отдельности:
+`db.explain(sql, params)` shows what is tracked and why rows can't be tested one by one:
 
 ```ts
 db.explain("select room, count(*) from messages group by room")
 // { tables: [{ table: "messages", columns: ["room"], rowTest: "it aggregates or has a window function" }] }
 ```
 
-### Отказы с объяснением
+### Refusals, with the reason
 
-Как и Kyber, sqlive отказывается от того, что коммит не может отследить, и объясняет причину (`Refused.reason`): `random()`, время (`'now'`, `strftime('%s')`, `current_timestamp`), временные таблицы, `pragma_*`, виртуальные таблицы (FTS), присоединённые базы, всё, кроме одного read-only `SELECT`.
+Like Kyber, sqlive refuses what a commit cannot account for, and says why (`Refused.reason`): `random()`, the clock (`'now'`, `strftime('%s')`, `current_timestamp`), temporary tables, `pragma_*`, virtual tables (FTS), attached databases, anything other than one read-only `SELECT`.
 
-### Несколько процессов
+### Several processes
 
-Каждый наблюдатель регистрируется в `_sqlive_watchers` и раз в 2 с отмечает, до какого места дочитал лог. Лог чистится до самого отстающего наблюдателя. Наблюдатель, молчавший больше 60 с, вычёркивается. Если его вычеркнули, а лог успели почистить, он это замечает и перезапускает все свои запросы. В тестах это есть.
+Each watcher registers in `_sqlive_watchers` and every 2 s records how far it has read the log. The log is pruned up to the slowest watcher. A watcher silent for more than 60 s is dropped; if it was dropped and the log pruned meanwhile, it notices and re-runs all its queries. This is tested.
 
-## Проверка корректности
+## Checking it is right
 
-- **Рандомизированный дифференциальный тест** (`test/fuzz.test.ts`): 44 живых запроса всех форм (агрегаты, join, left join, `NOT EXISTS`, `IN (subquery)`, view, self-join, `OFFSET`, `WITHOUT ROWID`, `NOCASE`, именованные параметры, `LIMIT ?`), случайные записи всех видов (`INSERT OR REPLACE`, `UPDATE OR REPLACE`, upsert, смена rowid, транзакции на несколько таблиц, записи с «чужого» соединения). После каждого шага каждый живой результат сравнивается со свежим запуском, а события, применённые по порядку, должны дать новый результат. Прогнано 10 сидов × 1500 шагов без расхождений.
-- **Мутационная проверка самого теста**: 13 намеренно внесённых ошибок (выключенные проверки строк, игнор REPLACE, маска без `BINARY`, нет проверки view, потеря типа параметра и т.д.), тест ловит все 13.
-- `test/live.test.ts`: пропуски по колонкам и строкам, общие подписки, отказы, `ALTER TABLE`, удалённая таблица, async-итерация, запись из другого процесса через WAL без `sync()`, коммит, видимый позже записи в WAL (этот тест без исправления падает 3 раза из 3).
+- **A randomized differential test** (`test/fuzz.test.ts`): 44 live queries of every shape (aggregates, joins, left joins, `NOT EXISTS`, `IN (subquery)`, views, self-joins, `OFFSET`, `WITHOUT ROWID`, `NOCASE`, named parameters, `LIMIT ?`) under random writes of every kind (`INSERT OR REPLACE`, `UPDATE OR REPLACE`, upserts, rowid changes, transactions over several tables, writes from another connection). After every step each live result is compared with a fresh run, and the events applied in order must give the new result. 10 seeds × 1,500 steps, no difference.
+- **Mutation testing of the test itself**: 13 deliberate bugs (row tests off, REPLACE ignored, a mask without `BINARY`, views not checked, a parameter's type lost…); the test catches all 13.
+- `test/live.test.ts`: skips by column and by row, shared subscriptions, refusals, `ALTER TABLE`, a dropped table, async iteration, a write from another process through the WAL without `sync()`, a commit that becomes visible after its WAL write (without the fix this test fails 3 times out of 3).
 
 ```sh
-npm test
+npm test        # or: bun test
 ```
 
-## Цифры
+## Numbers
 
-`node examples/bench.ts`: 1000 комнат, по одной подписке на комнату (`join` сообщений с авторами, последние 50), 50 000 сообщений. Время на коммит (macOS, Node 26):
+`node examples/bench.ts`: 1,000 rooms, one subscription per room (messages joined with their authors, the last 50), 50,000 messages. Time per commit (macOS, Node 26):
 
-| Коммит | sqlive | запусков | перезапуск всех 1000 запросов |
+| Commit | sqlive | runs | re-running all 1,000 queries |
 |---|---|---|---|
-| новое сообщение в одной комнате | **0,65 мс** | 1 | 23 мс |
-| правка текста сообщения | **1,1 мс** | 1 | 23 мс |
-| `UPDATE` колонки, которую никто не читает | **0,09 мс** | 0 | 23 мс |
-| переименование автора (сторона join, реально меняет ~20 комнат) | 15 мс | 20 | 23 мс + диф |
+| a new message in one room | **0.65 ms** | 1 | 23 ms |
+| an edited message | **1.1 ms** | 1 | 23 ms |
+| an `UPDATE` of a column nobody reads | **0.09 ms** | 0 | 23 ms |
+| a renamed author (the join side, really changes ~20 rooms) | 15 ms | 20 | 23 ms + diff |
 
-Цена для писателя: вставка строки 0,57 мкс без триггеров и 2,1 мкс с ними.
+What the writer pays: inserting a row takes 0.57 µs without the triggers and 2.1 µs with them.
 
-### Против Kyber и SpacetimeDB на одной машине
+### Against Kyber and SpacetimeDB on one machine
 
-Бенчмарк самого Kyber (`kybersql/bench/rooms/race.mjs`): топ-10 лиги из 1000 игроков. Писатель выводит игроков на первое место и выбрасывает из таблицы, а каждый полученный топ-10 проверяется целиком. Нагрузка, проверка и замер времени взяты у Kyber. Своим для sqlive здесь сделан только бэкенд, [`examples/kyber-race.mjs`](examples/kyber-race.mjs). Для SpacetimeDB написаны модуль и клиент.
+Kyber's own benchmark (`kybersql/bench/rooms/race.mjs`): the top 10 of a league of 1,000 players. The writer moves players to first place and drops them out of the table, and every top 10 the reader gets is checked in full. The workload, the check and the timing are Kyber's; only the backend is sqlive's, [`examples/kyber-race.mjs`](examples/kyber-race.mjs). For SpacetimeDB there is a module and a client.
 
-Условия замера:
+- **Machine and systems.** Apple M5 Pro. Kyber built from source for Postgres 18.6 (Homebrew), with preload and `wal_level=logical`. SpacetimeDB 2.18.0 run locally (`spacetime start`).
+- **Clients.** All on Node 26.13 except where Bun is named. Writer and reader are separate connections.
+- **Runs.** 3 rounds, the order of the systems rotated each round. Each run: 100 isolated writes and 4 seconds at each write rate.
 
-- **Машина и системы.** Apple M5 Pro. Kyber собран из исходников под Postgres 18.6 (Homebrew), с preload и `wal_level=logical`. SpacetimeDB 2.18.0 запущен локально (`spacetime start`).
-- **Клиенты.** У всех на Node 26.13, кроме отмеченного Bun. Писатель и читатель — отдельные соединения.
-- **Прогон.** 3 раунда, порядок систем меняется от раунда к раунду. В каждом прогоне 100 одиночных записей и 4 секунды на каждый темп записи.
+On macOS the result depends heavily on how durable a commit is. A plain `fsync` does not flush the SSD cache and costs 35–50 µs; a real flush (`F_FULLFSYNC`) costs about 4.5 ms (`pg_test_fsync` on this machine). The defaults differ: Kyber and sqlive on Node `fsync` without a flush, SQLite under Bun is built with `synchronous=NORMAL` for WAL and does not sync on commit at all, SpacetimeDB (confirmed reads) waits for a real flush. So the comparison is made at equal settings, three levels of them; each sqlive run reads its settings back from SQLite and records them.
 
-На macOS результат сильно зависит от того, насколько надёжен коммит. Обычный `fsync` здесь не сбрасывает кэш SSD и стоит 35–50 мкс. Настоящий сброс через `F_FULLFSYNC` стоит около 4,5 мс (`pg_test_fsync` на этой машине). По умолчанию системы выбирают разное:
+Median from sending a write to a checked top 10 on the reader:
 
-- **Kyber:** `fsync` без сброса кэша.
-- **sqlive на Node:** `synchronous=FULL`, то есть `fsync` без сброса кэша.
-- **sqlive на Bun:** SQLite под Bun собран с `synchronous=NORMAL` для WAL, и на коммите он вообще не синхронизирует.
-- **SpacetimeDB:** confirmed reads, то есть ждёт настоящего сброса.
-
-Поэтому сравнивать можно только при одинаковых настройках. Ниже три уровня; что именно стояло у sqlive, каждый прогон считывает из SQLite и записывает в результат.
-
-От отправки записи до проверенного топ-10 у читателя, медиана:
-
-| | Коммит синхронизирован с ОС (`fsync`) | Сброс через кэш диска (`F_FULLFSYNC`) | Без ожидания диска |
+| | Commit synced to the OS (`fsync`) | Flushed through the drive cache (`F_FULLFSYNC`) | No wait for the disk |
 |---|---:|---:|---:|
-| Kyber | 0,69 мс | 4,41 мс | 0,70 мс |
-| SpacetimeDB, представление `top(7)` | — | 4,68 мс | 0,72 мс |
-| sqlive, запись через тот же `LiveDatabase` (Node) | **0,49 мс** | | |
-| sqlive, запись через тот же `LiveDatabase` (Bun) | **0,47 мс** | | |
-| sqlive, другое соединение в том же потоке (Node) | 0,53 мс | | **0,48 мс** |
-| sqlive, писатель в другом потоке (Node) | 1,73 мс | 5,07 мс | 0,51 мс |
+| Kyber | 0.69 ms | 4.41 ms | 0.70 ms |
+| SpacetimeDB, view `top(7)` | — | 4.68 ms | 0.72 ms |
+| sqlive, writes through the same `LiveDatabase` (Node) | **0.49 ms** | | |
+| sqlive, writes through the same `LiveDatabase` (Bun) | **0.47 ms** | | |
+| sqlive, another connection on the same thread (Node) | 0.53 ms | | **0.48 ms** |
+| sqlive, writer in another thread (Node) | 1.73 ms | 5.07 ms | 0.51 ms |
 
-Под нагрузкой, сколько проверенных досок в секунду доходит до читателя:
+Under load, checked boards per second reaching the reader:
 
-| | `fsync`, 960 зап/с | `fsync`, 1920 зап/с | `F_FULLFSYNC`, 960 зап/с | без ожидания, 1920 зап/с |
+| | `fsync`, 960 writes/s | `fsync`, 1,920 writes/s | `F_FULLFSYNC`, 960 writes/s | no wait, 1,920 writes/s |
 |---|---:|---:|---:|---:|
-| Kyber | 960 | 1919 | 249 | 1907 |
-| SpacetimeDB | — | — | 244 | 1006 |
-| sqlive, писатель в другом потоке | 932 | 1806 | 202 | 1885 |
+| Kyber | 960 | 1,919 | 249 | 1,907 |
+| SpacetimeDB | — | — | 244 | 1,006 |
+| sqlive, writer in another thread | 932 | 1,806 | 202 | 1,885 |
 
-Выводы:
+- **The app writes itself** (as the demo does): sqlive is 1.4× faster than Kyber at the same durability. That comes from being embedded: no TCP to a separate Postgres process.
+- **Another thread or process writes**: Kyber is 2.5× faster. sqlive hears of the commit through the WAL write, but the commit becomes visible later (the `-shm` index is updated after `fsync`, and writes to the memory-mapped `-shm` raise no event), so sqlive checks `data_version` every millisecond, which adds about 1.4 ms.
+- **A full flush of the drive cache**: all three are bound by the disk, about 4.5 ms per commit. Postgres and SpacetimeDB group commits under load and deliver about 245 boards a second; SQLite can't, sqlive delivers about 200.
+- **No wait for the disk**: sqlive is about 1.4× faster than Kyber and SpacetimeDB. SpacetimeDB does not pass more than ~1,000 writes a second from one client.
+- **Kyber's published numbers** (1.30 ms) were taken on a 4-core Xeon VM and do not carry over.
 
-- **Пишет то же приложение.** Так устроено демо: если запись идёт через тот же процесс, sqlive в 1,4 раза быстрее Kyber при той же надёжности. Это следствие встроенности: нет TCP до отдельного процесса Postgres.
-- **Пишет другой поток или процесс.** Здесь Kyber быстрее в 2,5 раза. sqlive узнаёт о чужом коммите по записи в WAL, но коммит становится виден позже: после `fsync` обновляется индекс в `-shm`, а записи в отображённую в память `-shm` событий не дают. Поэтому sqlive проверяет `data_version` каждую миллисекунду, и это добавляет около 1,4 мс.
-- **Полный сброс кэша диска.** Все три системы упираются в диск: около 4,5 мс на коммит. Postgres и SpacetimeDB объединяют коммиты под нагрузкой и доставляют около 245 досок в секунду. SQLite так не умеет, у sqlive около 200.
-- **Без ожидания диска** sqlive быстрее Kyber и SpacetimeDB примерно в 1,4 раза. SpacetimeDB при этом не пропускает больше ~1000 записей в секунду от одного клиента.
-- **Исходные цифры Kyber.** Его опубликованные 1,30 мс сняты на 4-ядерной VM с Xeon и сюда не переносятся.
+The SpacetimeDB module reads the top 10 with a full pass over the league and a sort. The natural plan, the first 10 rows of the index `(league, rank, id)`, as Kyber does for Convex, is kept wrong by SpacetimeDB 2.18 after updates: a player who drops out of the top stays in the view with the new score, and the one who took the place does not appear. The same index scan inside a reducer returns the right rows. Kyber's benchmark rejects such boards.
 
-Модуль SpacetimeDB читает топ-10 полным проходом по лиге с сортировкой. Естественный план — взять первые 10 строк индекса `(league, rank, id)`, как Kyber делает для Convex. Но в SpacetimeDB 2.18 такое представление после обновлений остаётся неверным: игрок, выпавший из топа, остаётся в представлении уже с новым счётом, а занявший его место не появляется. Тот же обход индекса внутри редьюсера даёт правильные строки. Бенчмарк Kyber отбраковывает такие доски.
+## Limits, and what's next
 
-Этот бенчмарк нашёл в sqlive две ошибки, обе исправлены:
+- **Matching is linear in the number of distinct SQL texts on a table.** Subscriptions to the same SQL are checked with one query, but there is no real "key → queries" index like Kyber's yet. Next step: read from the bytecode that, say, `room = ?1` is an index lookup and keep a `Map(room → subscriptions)`.
+- Aggregates, outer joins and subqueries re-run in full when a commit touched the columns they read. There is no incremental recompute of groups like Kyber's delta path.
+- The `_sqlive_*` triggers and tables live in the database schema (`db.uninstall()` removes them). Changes that bypass the triggers are not seen: a file replaced by a backup, or a connection with triggers off (`SQLITE_DBCONFIG_ENABLE_TRIGGER`).
+- `WITHOUT ROWID` tables are tracked by table and column, without row tests.
+- Telling "the current time" apart is heuristic (by the query text and parameters).
+- There is no row-level security, because SQLite has none. Access control stays in the application.
+- Subscribers live in one process (Node or Bun).
+- Under Bun, SQLite by default does not sync the WAL on each commit (`synchronous=NORMAL`); under Node it does (`FULL`). For the same durability run `db.exec("PRAGMA synchronous = FULL")`.
+- A commit from another thread or process is noticed about 1–1.5 ms later than one made through the same `LiveDatabase` (see above). There is no network protocol for browsers yet (like `kyber.next()`).
+- Tested on macOS. On Linux `fs.watch` uses inotify and should behave the same, but that has not been tested (the demo at sqlive.kcrz.dev runs on Linux under Bun, which polls instead).
 
-- **Ложный `rename` от libuv на macOS.** libuv называет `rename` любую запись, которая не удлиняет файл, а SQLite пишет так каждый раз, когда после чекпойнта начинает WAL сначала. sqlive принимал это за подмену файла и пересоздавал слежку с паузой. Теперь слежка пересоздаётся, только если сменился inode.
-- **Медленная проверка после записи в WAL.** Повторная проверка после записи шла только через 5 мс, и писатель из другого потока ждал доску около 5,8 мс. Теперь проверка идёт каждую миллисекунду в течение 12 мс.
+## License
 
-## Ограничения и что дальше
-
-- **Сопоставление линейно по числу разных SQL-текстов на таблице.** Подписки на один и тот же SQL проверяются одним запросом, но настоящего индекса «ключ → запросы», как в Kyber, ещё нет. Следующий шаг: извлекать из байткода, что, например, `room = ?1` ищется по индексу, и держать `Map(room → подписки)`.
-- Агрегаты, outer join и подзапросы перезапускаются целиком, если коммит задел прочитанные ими колонки. Инкрементального пересчёта групп, как в delta path у Kyber, нет.
-- Триггеры и таблицы `_sqlive_*` живут в схеме базы (`db.uninstall()` их удаляет). Изменения в обход триггеров не видны: подмена файла бэкапом или соединение с отключёнными триггерами (`SQLITE_DBCONFIG_ENABLE_TRIGGER`).
-- `WITHOUT ROWID` таблицы отслеживаются на уровне таблиц и колонок, без проверки строк.
-- Распознавание «текущего времени» эвристическое (по тексту запроса и параметрам).
-- Row-level security нет, потому что в SQLite его нет. Права остаются на стороне приложения.
-- Подписчики живут в одном процессе (Node или Bun).
-- Под Bun SQLite по умолчанию не синхронизирует WAL на каждом коммите (`synchronous=NORMAL`), под Node синхронизирует (`FULL`). Для одинаковой надёжности задайте `db.exec("PRAGMA synchronous = FULL")`.
-- Коммит из другого потока или процесса sqlive замечает примерно на 1–1,5 мс позже, чем коммит через свой `LiveDatabase` (см. «Против Kyber и SpacetimeDB»). Сетевого протокола (вроде `kyber.next()`) для браузеров пока нет.
-- Проверено на macOS. На Linux `fs.watch` работает через inotify и должен вести себя так же, но это не проверялось.
+MIT

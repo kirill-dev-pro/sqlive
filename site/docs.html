@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Docs · sqlive</title>
+    <meta name="description" content="How to use sqlive, live queries for SQLite: install, watch a query, write from anywhere, use cases and the whole API." />
+    <meta property="og:title" content="sqlive docs" />
+    <meta property="og:description" content="Install, watch a query, write from anywhere: use cases and the whole API of sqlive, live queries for SQLite." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://sqlive.kcrz.dev/docs" />
+    <meta property="og:image" content="https://sqlive.kcrz.dev/site/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#07080c" />
+    <link rel="icon" href="/site/icon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/site/site.css" />
+  </head>
+  <body class="docs-page">
+    <header class="top" id="top">
+      <a class="mark" href="/" aria-label="sqlive, home">sqlive<b aria-hidden="true"></b></a>
+      <nav class="nav" aria-label="Site">
+        <a href="/#how">How it works</a>
+        <a href="/#speed">Speed</a>
+        <a href="/docs" aria-current="page">Docs</a>
+      </nav>
+      <a class="pill primary small" href="https://github.com/kirill-dev-pro/sqlive" target="_blank" rel="noopener noreferrer">GitHub <span class="arrow" aria-hidden="true">→</span></a>
+    </header>
+
+    <div class="docs">
+      <aside class="toc" aria-label="On this page">
+        <a href="#install">Install</a>
+        <a href="#start">Quick start</a>
+        <a href="#writers">Writing</a>
+        <a href="#cases">Use cases</a>
+        <a href="#api">API</a>
+        <a href="#refused">What can’t be watched</a>
+        <a href="#processes">Several processes</a>
+        <a href="#limits">Limits</a>
+      </aside>
+
+      <article class="doc">
+        <h1>Docs</h1>
+        <p class="lede">
+          sqlive makes a SQLite <code>SELECT</code> live. You get its rows now; after every commit that can change them the query runs again,
+          and you get the rows that were added, changed or removed, whoever made the commit. It is a prototype: TypeScript with no
+          dependencies, on the SQLite built into Node and Bun.
+        </p>
+
+        <section id="install">
+          <h2>Install</h2>
+          <div class="install">
+            <code>npm install sqlive</code>
+            <button class="copy" type="button" data-copy="npm install sqlive">Copy</button>
+          </div>
+          <p>or <code>bun add sqlive</code>. It needs <strong>Node 26+</strong> (<code>node:sqlite</code>) or <strong>Bun 1.4+</strong>, and nothing else.</p>
+          <p>
+            The database must be a file, not <code>:memory:</code>: live queries read it on a connection of their own. sqlive switches the file
+            to WAL mode and adds its triggers and <code>_sqlive_*</code> tables to it (<code>db.uninstall()</code> takes them out again).
+          </p>
+        </section>
+
+        <section id="start">
+          <h2>Quick start</h2>
+          <pre class="code" data-lang="ts">// app.ts
+import { LiveDatabase } from "sqlive";
+
+const db = new LiveDatabase("app.db");
+db.exec(`create table if not exists todos
+  (id integer primary key, title text, done int default 0)`);
+
+type Todo = { id: number; title: string };
+const open = db.watch&lt;Todo&gt;(
+  "select id, title from todos where done = 0 order by id", [], {
+  key: (todo) =&gt; todo.id,
+  onAdded: ({ row }) =&gt; console.log("added", row.title),
+  onRemoved: ({ row }) =&gt; console.log("done", row.title),
+});
+
+console.log(`${open.data.length} open todos, watching app.db`);</pre>
+          <p>Run it with <code>node app.ts</code> or <code>bun app.ts</code> and write to the file from another terminal:</p>
+          <pre class="code" data-lang="sh">$ sqlite3 app.db "insert into todos (title) values ('Ship it')"
+$ sqlite3 app.db "update todos set done = 1 where title = 'Ship it'"</pre>
+          <p>The first terminal prints <code>added Ship it</code>, then <code>done Ship it</code>.</p>
+        </section>
+
+        <section id="writers">
+          <h2>Writing</h2>
+          <p>
+            Write however you like. The capture triggers live in the database file, so every writer records what it changed: this process,
+            another connection, another process, a cron job, the <code>sqlite3</code> shell. sqlive hears the commit through the WAL file.
+          </p>
+          <p>
+            Writes made through the <code>LiveDatabase</code> itself reach its live queries soonest, because it knows about them at once. A
+            commit from another thread or process arrives about 1–1.5&nbsp;ms later: SQLite says nothing when a commit becomes visible, so sqlive
+            polls for it for a few milliseconds after each WAL write.
+          </p>
+          <pre class="code" data-lang="ts">db.run("insert into todos (title) values (?)", "Write the docs");
+db.transaction(() =&gt; {
+  db.run("update todos set done = 1 where id = ?", 1);
+  db.run("insert into todos (title) values (?)", "Ship it");
+}); // one commit: its changes arrive together</pre>
+        </section>
+
+        <section id="cases">
+          <h2>Use cases</h2>
+
+          <h3>Live data in the browser, over server-sent events</h3>
+          <p>
+            Every page that opens the stream gets the top 10 now and again whenever it changes. All pages watch the same SQL with the same
+            parameters, so each commit runs it once for all of them, and a commit that changes nothing it reads doesn’t run it at all.
+          </p>
+          <pre class="code" data-lang="ts">import http from "node:http";
+import { LiveDatabase } from "sqlive";
+
+const db = new LiveDatabase("app.db");
+const TOP = "select player, score from scores order by score desc, player limit 10";
+
+http.createServer((req, res) =&gt; {
+  if (req.url !== "/top") return void res.writeHead(404).end();
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  const send = (rows: readonly unknown[]) =&gt;
+    res.write(`data: ${JSON.stringify(rows)}\n\n`);
+  const top = db.watch(TOP, [], { key: (r) =&gt; r.player, onValue: send });
+  send(top.data);
+  req.on("close", () =&gt; top.close());
+}).listen(3000);</pre>
+          <p>In the page, <code>new EventSource("/top").onmessage = (e) =&gt; render(JSON.parse(e.data))</code>. The shared board on the home page works this way.</p>
+
+          <h3>Chat rooms: one query, a subscription per room</h3>
+          <p>
+            Each room watches the same SQL with its own parameter. sqlive checks a commit against all of them with one query: a new message in
+            one room runs that room’s query and no other.
+          </p>
+          <pre class="code" data-lang="ts">const ROOM = `select m.id, u.name, m.text
+              from messages m join users u on u.id = m.author
+              where m.room = ? order by m.id desc limit 50`;
+
+function join(room: string, socket: { send(data: string): void }) {
+  const messages = db.watch(ROOM, [room], {
+    key: (m) =&gt; m.id,
+    onAdded: ({ row }) =&gt; socket.send(JSON.stringify(row)),
+  });
+  return () =&gt; messages.close(); // call when the socket leaves
+}</pre>
+
+          <h3>A job queue across processes</h3>
+          <p>
+            The web app inserts a row; a worker in another process sees it at once, with no broker and no polling loop of your own. A
+            conditional update claims each job, so several workers can share the queue.
+          </p>
+          <pre class="code" data-lang="ts">// worker.ts, its own process
+import { LiveDatabase } from "sqlive";
+
+const db = new LiveDatabase("app.db");
+type Job = { id: number; kind: string; payload: string };
+declare function handle(job: Job): Promise&lt;void&gt;; // your code: send the email…
+
+async function work(job: Job) {
+  const claimed = db.run(
+    "update jobs set status = 'running' where id = ? and status = 'queued'",
+    job.id,
+  );
+  if (Number(claimed.changes) === 0) return; // another worker took it
+  await handle(job);
+  db.run("update jobs set status = 'done' where id = ?", job.id);
+}
+
+const queued = db.watch&lt;Job&gt;(
+  "select id, kind, payload from jobs where status = 'queued' order by id", [], {
+  key: (job) =&gt; job.id,
+  onAdded: ({ row }) =&gt; void work(row),
+});
+// and what was queued before the worker started
+for (const job of queued.data) void work(job);</pre>
+          <pre class="code" data-lang="sh"># the web app, or anyone
+$ sqlite3 app.db "insert into jobs (kind, payload, status)
+    values ('email', '{}', 'queued')"</pre>
+        </section>
+
+        <section id="api">
+          <h2>API</h2>
+
+          <h3 class="sig">new LiveDatabase(path, options?)</h3>
+          <p>Opens the database file for writing and starts watching it. Options, all optional:</p>
+          <dl class="opts">
+            <dt><code>pollMs</code></dt>
+            <dd>How often to check for commits the file watch may have missed. Default 1000; 5 under Bun, whose file watch doesn’t report writes to a WAL another connection holds open.</dd>
+            <dt><code>watchFile</code></dt>
+            <dd>Watch the WAL file to hear of commits at once. Default <code>true</code>.</dd>
+            <dt><code>heartbeatMs</code></dt>
+            <dd>How often this watcher records its place in the change log and prunes it. Default 2000.</dd>
+            <dt><code>staleMs</code></dt>
+            <dd>After how long without a heartbeat another watcher’s place is dropped. Default 60000.</dd>
+          </dl>
+
+          <h3 class="sig">db.watch(sql, params?, options?) → LiveQuery</h3>
+          <p>
+            Makes a <code>SELECT</code> live. Its first result is in <code>data</code> when <code>watch</code> returns. <code>params</code> are
+            positional (<code>[room]</code>) or named (<code>{ room }</code> for <code>:room</code>). Watching the same SQL with the same
+            parameters twice shares one run. Throws <code>Refused</code> for a query no commit can account for.
+          </p>
+          <dl class="opts">
+            <dt><code>key(row)</code></dt>
+            <dd>Identifies a row across results, so a row whose values change is one <code>changed</code> event rather than a <code>removed</code> and an <code>added</code>. Without it rows are told apart by their whole content.</dd>
+            <dt><code>onValue(rows, events)</code></dt>
+            <dd>The new rows, after the batch of events that made them. Not called for the first result: read that from <code>data</code>.</dd>
+            <dt><code>onAdded(e)</code>, <code>onChanged(e)</code>, <code>onRemoved(e)</code></dt>
+            <dd>One call per row event.</dd>
+            <dt><code>onError(error)</code></dt>
+            <dd>The query stopped: it failed to run, or the database closed.</dd>
+          </dl>
+
+          <h3 class="sig">LiveQuery</h3>
+          <dl class="opts">
+            <dt><code>data</code></dt>
+            <dd>The current rows. Each batch replaces the array; arrays already handed out don’t change.</dd>
+            <dt><code>initialData</code></dt>
+            <dd>The first result.</dd>
+            <dt><code>status</code>, <code>error</code></dt>
+            <dd><code>"live"</code>, <code>"closed"</code> or <code>"error"</code>, and the error that stopped it.</dd>
+            <dt><code>for await (const e of query)</code></dt>
+            <dd>Row events from now on, until the query closes (or fails, which throws). Each loop reads its own copy of the events; leaving a loop stops that loop only.</dd>
+            <dt><code>close()</code></dt>
+            <dd>Stops the subscription. A <code>LiveQuery</code> is <code>Disposable</code> too: <code>using q = db.watch(…)</code>.</dd>
+          </dl>
+
+          <h3 class="sig">Row events</h3>
+          <p>
+            Applied in order, each index is into the list as the events before it in its batch left it, as in Firestore. A row that moves is
+            one <code>changed</code> event. <code>seq</code> is the change log position the new result is as of.
+          </p>
+          <pre class="code" data-lang="ts">{ kind: "added", row, newIndex, seq }
+{ kind: "changed", row, previous, oldIndex, newIndex, seq }
+{ kind: "removed", row, oldIndex, seq }</pre>
+
+          <h3 class="sig">Writing and reading</h3>
+          <dl class="opts">
+            <dt><code>db.run(sql, ...params)</code></dt>
+            <dd>Runs one statement; returns <code>{ changes, lastInsertRowid }</code>.</dd>
+            <dt><code>db.exec(sql)</code></dt>
+            <dd>Runs any number of statements.</dd>
+            <dt><code>db.transaction(fn)</code></dt>
+            <dd>Runs <code>fn</code> in one write transaction (<code>BEGIN IMMEDIATE</code>), rolled back if it throws; its writes reach live queries together, as one commit.</dd>
+            <dt><code>db.get(sql, ...params)</code>, <code>db.all(sql, ...params)</code></dt>
+            <dd>One row, or all rows, read on the writing connection.</dd>
+            <dt><code>db.writer</code></dt>
+            <dd>The <code>node:sqlite</code> connection writes go through. Writes on it directly reach live queries too.</dd>
+            <dt><code>db.function(name, options, fn)</code></dt>
+            <dd>Registers a SQL function on both connections. One that isn’t <code>deterministic</code> can’t be watched.</dd>
+          </dl>
+
+          <h3 class="sig">Inspecting</h3>
+          <dl class="opts">
+            <dt><code>db.explain(sql, params?)</code></dt>
+            <dd>What sqlive tracks for a query: its tables and columns, and whether changed rows can be tested one by one (or why not).</dd>
+            <dt><code>db.stats</code></dt>
+            <dd>Counters: log reads, changed rows, query runs, runs whose result didn’t change, and queries skipped by column and by row.</dd>
+            <dt><code>db.sync()</code></dt>
+            <dd>Handles every commit made so far now, rather than when the file watch or the poll notices. Handy in tests.</dd>
+            <dt><code>db.uninstall()</code>, <code>db.close()</code></dt>
+            <dd>Removes sqlive’s triggers and tables from the file; closes both connections.</dd>
+          </dl>
+          <pre class="code" data-lang="ts">db.explain("select room, count(*) from messages group by room");
+// { tables: [{ table: "messages", columns: ["room"],
+//              rowTest: "it aggregates or has a window function" }] }</pre>
+        </section>
+
+        <section id="refused">
+          <h2>What can’t be watched</h2>
+          <p>
+            sqlive refuses what a commit cannot account for, and says why: <code>watch</code> throws <code>Refused</code>, whose
+            <code>reason</code> names it. That is <code>random()</code>, the clock (<code>'now'</code>, <code>current_timestamp</code>,
+            <code>strftime('%s')</code>), temporary tables, <code>pragma_*</code> functions, virtual tables such as FTS, attached databases,
+            non-deterministic functions of your own, and anything but one read-only <code>SELECT</code>.
+          </p>
+          <pre class="code" data-lang="ts">import { Refused } from "sqlive";
+
+try {
+  db.watch("select * from todos where created &gt; unixepoch('now') - 3600");
+} catch (e) {
+  // pass the time in as a parameter instead
+  if (e instanceof Refused) console.log(e.reason);
+}</pre>
+        </section>
+
+        <section id="processes">
+          <h2>Several processes</h2>
+          <p>
+            Any number of processes can watch the same file. Each registers in <code>_sqlive_watchers</code> and every 2&nbsp;s records how far
+            it has read the change log; the log is pruned up to the slowest one. A watcher silent for more than 60&nbsp;s is dropped, and if it
+            comes back after the log was pruned, it notices and runs all its queries again.
+          </p>
+          <p>
+            Under Bun, SQLite doesn’t sync the WAL on each commit by default (<code>synchronous=NORMAL</code>); under Node it does
+            (<code>FULL</code>). For the same durability run <code>db.exec("PRAGMA synchronous = FULL")</code>.
+          </p>
+        </section>
+
+        <section id="limits">
+          <h2>Limits</h2>
+          <ul class="limits">
+            <li>Matching a commit to queries is linear in the number of distinct SQL texts on a table. Subscriptions to the same SQL are checked with one query, but there is no index from keys to queries yet.</li>
+            <li>Aggregates, outer joins and subqueries run again in full when a commit touched the columns they read.</li>
+            <li>Changes that bypass the triggers aren’t seen: a file replaced by a backup, or a connection with triggers turned off.</li>
+            <li><code>WITHOUT ROWID</code> tables are tracked by table and column, without row tests.</li>
+            <li>Subscribers live in one process. There is no network protocol for browsers yet: send rows yourself, as in the SSE example.</li>
+            <li>Tested on macOS; the demo runs on Linux under Bun.</li>
+          </ul>
+          <p>
+            How it works inside, and how it compares with Kyber and SpacetimeDB:
+            <a href="https://github.com/kirill-dev-pro/sqlive#how-it-works" target="_blank" rel="noopener noreferrer">the README</a>.
+          </p>
+        </section>
+      </article>
+    </div>
+
+    <footer class="end end-docs">
+      <p class="credits">
+        Built by <a href="https://kcrz.dev" target="_blank" rel="noopener noreferrer">kcrz</a> · Hosted on
+        <a href="https://bunderhost.kcrz.dev" target="_blank" rel="noopener noreferrer">Bunderhost</a> ·
+        <a href="https://github.com/kirill-dev-pro/sqlive" target="_blank" rel="noopener noreferrer">GitHub</a> ·
+        <a href="https://www.npmjs.com/package/sqlive" target="_blank" rel="noopener noreferrer">npm</a>
+      </p>
+    </footer>
+
+    <script src="/site/docs.js" defer></script>
+  </body>
+</html>

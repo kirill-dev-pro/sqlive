@@ -42,7 +42,7 @@ const stripTypes = nodeModule.stripTypeScriptTypes
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(here, "public");
 /**
- * sqlive's own site (SITE=its directory), as sqlive.kcrz.dev runs it: its page at /, its files under /site/, and the
+ * sqlive's own site (SITE=its directory), as sqlive.kcrz.dev runs it: its page at /, its docs at /docs, its files under /site/, and the
  * board alone at /board?app, for the site to embed. The board's own page (terminal and all) is not served then.
  */
 const SITE = process.env.SITE ? path.resolve(process.env.SITE) : undefined;
@@ -392,6 +392,7 @@ const stripped = new Map<string, { mtime: number; code: string }>();
 function locate(pathname: string): [string, string] {
   if (SITE) {
     if (pathname === "/" || pathname === "/index.html") return [SITE, "/index.html"];
+    if (pathname === "/docs" || pathname === "/docs/") return [SITE, "/docs.html"];
     if (pathname.startsWith("/site/")) return [SITE, pathname.slice("/site".length)];
     if (pathname === "/board") return [PUBLIC, "/index.html"];
   }

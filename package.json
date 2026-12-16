@@ -1,10 +1,38 @@
 {
   "name": "sqlive",
   "version": "0.1.0",
-  "description": "Live queries for SQLite: any SELECT, re-run only when a commit can change it, delivered as row events",
+  "description": "Live queries for SQLite: any SELECT becomes a subscription, re-run only when a commit can change it, delivered as the rows that changed",
   "type": "module",
   "license": "MIT",
-  "exports": "./src/index.ts",
+  "author": "Kirill Chuprov (https://kcrz.dev)",
+  "homepage": "https://sqlive.kcrz.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kirill-dev-pro/sqlive.git"
+  },
+  "bugs": "https://github.com/kirill-dev-pro/sqlive/issues",
+  "keywords": [
+    "sqlite",
+    "live-queries",
+    "reactive",
+    "subscriptions",
+    "realtime",
+    "node-sqlite",
+    "bun"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src",
+    "LICENSE",
+    "README.md"
+  ],
   "engines": {
     "node": ">=26"
   },
@@ -13,7 +41,9 @@
     "test": "node --test --test-concurrency=1 test/",
     "typecheck": "tsc --noEmit",
     "bench": "node examples/bench.ts",
-    "draw": "node --disable-warning=ExperimentalWarning examples/draw/server.ts"
+    "draw": "node --disable-warning=ExperimentalWarning examples/draw/server.ts",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepublishOnly": "npm run build && npm test"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -207,6 +207,57 @@ h3 {
   overflow-x: clip; /* the light and the rings reach past the edge, the page does not */
 }
 
+/* Bunderhost, featured above the headline: the one link out of the page before the board. */
+.featured {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  margin-bottom: 32px;
+  padding: 5px 16px 5px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  color: var(--ink-soft);
+  font-size: 14px;
+  text-decoration: none;
+  animation: rise 1s var(--ease) both;
+  transition: background 0.25s var(--ease);
+}
+
+.featured:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.featured:hover .arrow {
+  transform: translateX(4px);
+}
+
+.featured:focus-visible {
+  outline: 2px solid rgb(var(--glow));
+  outline-offset: 3px;
+}
+
+.featured .tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(var(--glow), 0.2);
+  color: #a8d4ff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.featured img {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.featured b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .hero h1 {
   font-size: clamp(56px, 7.4vw, 118px);
   line-height: 0.95;
@@ -684,6 +735,7 @@ section h2 em,
   letter-spacing: -0.06em;
   color: rgba(255, 255, 255, 0.92);
   user-select: none;
+  pointer-events: none; /* its letters reach up over the credits, which must stay clickable */
 }
 
 .giant::after {
@@ -792,6 +844,9 @@ section h2 em,
     grid-row: 2;
   }
   .address {
+    display: none;
+  }
+  .featured .more {
     display: none;
   }
   .me {

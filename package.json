@@ -1,7 +1,7 @@
 {
   "name": "@kcrz/sqlive",
-  "version": "0.1.0",
-  "description": "Live queries for SQLite: any SELECT becomes a subscription, re-run only when a commit can change it, delivered as the rows that changed",
+  "version": "0.1.1",
+  "description": "Live queries for SQLite: watch any SELECT and get the rows that change, whoever writes to the database",
   "type": "module",
   "license": "MIT",
   "author": "Kirill Chuprov (https://kcrz.dev)",

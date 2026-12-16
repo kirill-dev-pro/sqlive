@@ -38,6 +38,7 @@
         <a href="#api">API</a>
         <a href="#refused">What can’t be watched</a>
         <a href="#processes">Several processes</a>
+        <a href="#where">Where it runs</a>
         <a href="#limits">Limits</a>
       </aside>
 
@@ -299,6 +300,38 @@ try {
           </p>
         </section>
 
+        <section id="where">
+          <h2>Where it runs</h2>
+          <p>
+            sqlive needs <strong>a SQLite file on a local disk and a long-running Node or Bun process</strong> next to it: a server, a worker,
+            a CLI. Any number of processes on that machine can watch and write the same file.
+          </p>
+          <dl class="opts">
+            <dt>Dev and prod</dt>
+            <dd>
+              Work the same as long as prod also has a local disk: a VPS, or a container with a volume. Only the path changes, so read it from
+              the environment: <code>new LiveDatabase(process.env.DB ?? "dev.db")</code>. Without a volume the file goes with each redeploy.
+            </dd>
+            <dt>S3</dt>
+            <dd>
+              For backups and moving to a new machine, run <a href="https://litestream.io" target="_blank" rel="noopener noreferrer">Litestream</a>
+              next to your app: it streams the file’s WAL to S3 and restores it elsewhere. Tested with Litestream replicating to a local
+              directory: sqlive got every commit while it ran, and worked straight away on the restored copy. A file that lives only in S3 can’t
+              be watched: SQLite needs it on a disk to write it.
+            </dd>
+            <dt>Turso, libSQL servers, Cloudflare D1</dt>
+            <dd>
+              Not supported. These are databases you reach over the network, so there is no local file to watch and no WAL to hear commits
+              through. A Turso embedded replica is a local file, but Turso’s client keeps it in step with the remote database, while sqlive needs to write to the file itself (its triggers and change log).
+            </dd>
+            <dt>Network filesystems, serverless, <code>:memory:</code></dt>
+            <dd>
+              Not supported. SQLite’s WAL doesn’t work over NFS or EFS; a serverless function doesn’t live long enough to watch; an in-memory
+              database can’t be read from a second connection.
+            </dd>
+          </dl>
+        </section>
+
         <section id="limits">
           <h2>Limits</h2>
           <ul class="limits">
@@ -310,8 +343,8 @@ try {
             <li>Tested on macOS; the demo runs on Linux under Bun.</li>
           </ul>
           <p>
-            How it works inside, and how it compares with Kyber and SpacetimeDB:
-            <a href="https://github.com/kirill-dev-pro/sqlive#how-it-works" target="_blank" rel="noopener noreferrer">the README</a>.
+            How it works inside, how it is tested, and how it compares with Kyber and SpacetimeDB:
+            <a href="https://github.com/kirill-dev-pro/sqlive/blob/main/INTERNALS.md" target="_blank" rel="noopener noreferrer">INTERNALS.md</a>.
           </p>
         </section>
       </article>

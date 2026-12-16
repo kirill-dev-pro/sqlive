@@ -18,7 +18,8 @@ async function count() {
     // The caption keeps what it said.
   }
 }
-count();
+// First once the board in this page has connected, so that it counts.
+setTimeout(count, 1500);
 setInterval(() => document.visibilityState === "visible" && count(), 5000);
 
 const touch = document.querySelector(".touch");

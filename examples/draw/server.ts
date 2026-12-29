@@ -19,6 +19,8 @@
 // CLEAR_EVERY sets how often, in seconds, the board is cleared (300); BOTS=0 keeps the bots away, and
 // BOT_REPLY sets how long nobody must have drawn for a person who starts to get a bot beside them (120).
 // SHOW=1 has eight named bots draw one picture and a wordmark (show.ts), for a recording.
+// POLL_MS sets how often sqlive looks for commits made by other processes (its default: 5 ms under Bun);
+// the server's own writes are seen at once either way.
 
 import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
@@ -57,7 +59,9 @@ const MAX_STROKES = 3000;
 /** A person who starts to draw after this long with nobody drawing gets a bot drawing beside them. */
 const REPLY_AFTER_MS = (Number(process.env.BOT_REPLY) || 120) * 1000;
 
-const db = new LiveDatabase(FILE);
+const POLL_MS = Number(process.env.POLL_MS) || undefined;
+
+const db = new LiveDatabase(FILE, { pollMs: POLL_MS });
 db.exec(SCHEMA);
 // Pens live in this process: a pointer, or a stroke half drawn, left by a server that stopped has no hand behind it.
 db.exec("delete from cursors");

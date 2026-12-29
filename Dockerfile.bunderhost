@@ -1,4 +1,4 @@
-# sqlive.kcrz.dev on Bun, as Bunderhost builds it on the de4 server: sqlive's site (site/) at /, and the
+# sqlive.kcrz.dev on Bun, as Bunderhost builds it on a platform server (pool-arm-1): sqlive's site (site/) at /, and the
 # shared canvas (examples/draw) it shows at /demo, both served by the canvas's server. Built from the
 # repository root, with the Bunderhost package in deploy/ (the project's rootDirectory). sqlive has no
 # dependencies and Bun runs the TypeScript as it is, so nothing is installed or built.
@@ -11,6 +11,8 @@ COPY site ./site
 RUN mkdir -p /app/data
 # The board lives in one SQLite file on the server's disk, inside the container: Bunderhost mounts no
 # volume, so a new deployment starts the board empty (the board is cleared every 5 minutes anyway).
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DB=/app/data/draw.db SITE=/app/site TUI=0
+# Nothing but this server writes to that file, and its own writes are seen at once, so the poll for
+# other writers looks once a second instead of every 5 ms: idle, the poll was most of the CPU it used.
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DB=/app/data/draw.db SITE=/app/site TUI=0 POLL_MS=1000
 EXPOSE 3000
 CMD ["bun", "examples/draw/server.ts"]
